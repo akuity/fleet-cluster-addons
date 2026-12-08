@@ -1,0 +1,41 @@
+apiVersion: ee.kargo.akuity.io/v1alpha1
+kind: TargetSet
+metadata:
+  name: cluster-addons
+  namespace: cluster-addons
+spec:
+  # One Target per cluster in the inventory: every inventory/clusters/<cluster>/params.yaml.
+  # Adding a cluster to the fleet is adding a folder; no change is needed here.
+  #
+  # The folder name is the cluster's identity: <env>.<cloud>.<geo>.<metro>.<3-digit-id>
+  # (e.g. prd.aws.na.us-virginia.003). The generator exposes the matched file's repo-relative
+  # path as resource.path, so the cluster name is its 3rd segment, and env, cloud, geo, metro and
+  # country (the metro's <country>- prefix) are parsed from that name.
+  #
+  # params.yaml holds only what the name can't express (e.g. the cloud provider's region name).
+  # Its values must be flat strings.
+  generator:
+    git:
+      # TODO: replace with the URL of your fork of this repo
+      repoURL: https://github.com/my-org/fleet-cluster-addons.git
+      ref: main
+      files:
+      - path: inventory/clusters/*/params.yaml
+  template:
+    metadata:
+      name: '${{split(resource.path, "/")[2]}}'
+      labels:
+        env: '${{split(split(resource.path, "/")[2], ".")[0]}}'
+        cloud: '${{split(split(resource.path, "/")[2], ".")[1]}}'
+        geo: '${{split(split(resource.path, "/")[2], ".")[2]}}'
+        metro: '${{split(split(resource.path, "/")[2], ".")[3]}}'
+        country: '${{split(split(split(resource.path, "/")[2], ".")[3], "-")[0]}}'
+    spec:
+      params:
+        cluster: '${{split(resource.path, "/")[2]}}'
+        env: '${{split(split(resource.path, "/")[2], ".")[0]}}'
+        cloud: '${{split(split(resource.path, "/")[2], ".")[1]}}'
+        geo: '${{split(split(resource.path, "/")[2], ".")[2]}}'
+        metro: '${{split(split(resource.path, "/")[2], ".")[3]}}'
+        country: '${{split(split(split(resource.path, "/")[2], ".")[3], "-")[0]}}'
+        region: '${{resource.region}}'
