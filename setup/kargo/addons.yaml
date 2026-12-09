@@ -6,10 +6,12 @@
 # know. So the URL is repeated here. akuity/kargo#7667 would let the task read it from the
 # Freight instead; see docs/future-improvements.md.
 #
-#   <addon>.repoURL  The chart's repository, spelled as the Argo CD Application spells it:
-#                    an OCI registry without oci:// (e.g. quay.io/jetstack/charts), or an
-#                    https:// Helm repository URL.
-#   <addon>.chart    The chart's name.
+#   <addon>.repoURL  For an upstream chart: the chart's repository, spelled as the Argo CD
+#                    Application spells it: an OCI registry without oci://
+#                    (e.g. quay.io/jetstack/charts), or an https:// Helm repository URL.
+#   <addon>.chart    For an upstream chart: the chart's name.
+#                    An addon kept entirely in this repo (e.g. cluster-defaults) has neither,
+#                    and needs no entry at all unless it sets clouds.
 #   <addon>.clouds   Optional. Comma-separated clouds the addon runs on. On other clusters the
 #                    task does nothing, because the addon's ApplicationSet creates no
 #                    Application there. Omit to run on every cluster.

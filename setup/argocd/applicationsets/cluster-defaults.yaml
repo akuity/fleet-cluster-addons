@@ -1,0 +1,59 @@
+# cluster-defaults on every cluster: a chart kept in this repo, so this repo is a single source
+# that both deploys the chart and holds its values. See README.md in this folder for what all
+# ApplicationSets share.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: cluster-defaults
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+  - git:
+      repoURL: https://github.com/akuity/fleet-cluster-inventory.git
+      revision: main
+      files:
+      - path: clusters/*/params.yaml
+  syncPolicy:
+    preserveResourcesOnDeletion: true
+  ignoreApplicationDifferences:
+  - jqPathExpressions:
+    - .spec.sources[] | select(.path == "addons/cluster-defaults").targetRevision
+  template:
+    metadata:
+      name: '{{ .path.basename }}.cluster-defaults'
+      labels:
+        addon: cluster-defaults
+        env: '{{ index (splitList "-" .path.basename) 0 }}'
+        cloud: '{{ index (splitList "-" .path.basename) 1 }}'
+        geo: '{{ index (splitList "-" .path.basename) 2 }}'
+        country: '{{ index (splitList "-" .path.basename) 3 }}'
+        city: '{{ index (splitList "-" .path.basename) 4 }}'
+      annotations:
+        kargo.akuity.io/authorized-stage: 'cluster-addons:{{ if hasPrefix "prd-" .path.basename }}prd.{{ index (splitList "-" .path.basename) 2 }}{{ else }}{{ index (splitList "-" .path.basename) 0 }}{{ end }}'
+    spec:
+      project: cluster-addons
+      sources:
+      # The chart and its values, from this repo at the promoted commit. values.yaml next to
+      # Chart.yaml is used automatically; the env file is relative to the chart.
+      - repoURL: https://github.com/akuity/fleet-cluster-addons.git
+        path: addons/cluster-defaults
+        targetRevision: main
+        helm:
+          releaseName: cluster-defaults
+          ignoreMissingValueFiles: true
+          valueFiles:
+          - values-{{ index (splitList "-" .path.basename) 0 }}.yaml
+          - $inventory/clusters/{{ .path.basename }}/cluster-defaults/values.yaml
+          valuesObject:
+            cloud: '{{ index (splitList "-" .path.basename) 1 }}'   # from the cluster's name
+      - repoURL: https://github.com/akuity/fleet-cluster-inventory.git
+        ref: inventory
+        targetRevision: main
+      destination:
+        name: '{{ .path.basename }}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true

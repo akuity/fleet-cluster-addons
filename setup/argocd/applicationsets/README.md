@@ -39,6 +39,9 @@ An addon that runs on only some clusters narrows the glob on the cluster's name,
   on.
 - **An addon with manifests in this repo** gives source 2 a `path` as well as `ref`, so the same
   source deploys them. A second source of this repo would break Kargo promotions.
+- **An addon whose chart is kept in this repo** (`cluster-defaults`) has no source 1, and
+  source 2 is the chart itself: `path: addons/<addon>`, no `ref`, and values files relative to
+  the chart.
 
 ## Kargo owns the revisions
 

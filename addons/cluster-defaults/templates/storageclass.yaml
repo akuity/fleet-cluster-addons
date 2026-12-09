@@ -1,0 +1,13 @@
+{{- $cloud := required "cloud must be set (aws, gcp or azure)" .Values.cloud }}
+{{- $sc := required (printf "no storageClass.byCloud entry for cloud %q" $cloud) (index .Values.storageClass.byCloud $cloud) }}
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: {{ .Values.storageClass.name }}
+provisioner: {{ $sc.provisioner }}
+parameters:
+  {{- toYaml $sc.parameters | nindent 2 }}
+reclaimPolicy: Delete
+allowVolumeExpansion: true
+# Create the volume in the zone where its pod is scheduled.
+volumeBindingMode: WaitForFirstConsumer

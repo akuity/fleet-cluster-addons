@@ -51,7 +51,9 @@ The manifests in `setup/` point at the upstream repositories,
 │   ├── README.md                 # what each example addon demonstrates
 │   └── <addon>/
 │       ├── values.yaml           # organization-wide values for the addon, used on every cluster
-│       └── <manifests>/          # optional: extra manifests deployed with the chart
+│       ├── values-<env>.yaml     # optional: values for one environment (e.g. values-prd.yaml)
+│       ├── <manifests>/          # optional: extra manifests deployed with an upstream chart
+│       └── Chart.yaml, templates/  # instead of an upstream chart: a chart kept in this repo
 ├── docs/                         # design notes and guides
 ├── hack/
 │   └── fork.sh                   # points setup/ at your forks
@@ -134,7 +136,8 @@ Each addon has one Warehouse, named after the addon (`cert-manager`). Its Freigh
 everything that defines the addon, so one promotion moves all of it together:
 
 - **The upstream artifact**: a chart subscription (or an image or Git subscription for addons
-  that aren't distributed as a chart).
+  that aren't distributed as a chart). An addon kept entirely in this repo, such as
+  `cluster-defaults`, has none: its Freight is just the commit below.
   - Prefer the chart's OCI location when upstream publishes one.
   - Always set a `semverConstraint`. Without one, Kargo selects pre-releases too. Constrain to
     the current major version (`^1.0.0`), so that a new major version needs a deliberate
@@ -168,9 +171,9 @@ Each addon Application therefore has these sources:
   deploys those manifests and still provides `$values`.
 - **One `$inventory` source of the inventory repo**, always at `main` and never pinned.
 
-For a chart or manifests kept in this repo, use a single source of this repo, with shared
-values files given as repo-root paths (`/addons/<addon>/values.yaml`). Argo CD reads a leading
-`/` as the root of the repository.
+For a chart kept in this repo, such as `cluster-defaults`, use a single source of this repo
+with `path: addons/<addon>`: it deploys the chart and holds its values. Helm uses `values.yaml`
+next to `Chart.yaml` automatically, and `values-<env>.yaml` is given relative to the chart.
 
 ## Rollout waves
 
@@ -199,7 +202,8 @@ tst → stg → prd.latam → prd.apac → prd.eu → prd.na → prd.gov
 Every Stage runs the same PromotionTask, `promote`, for each of its clusters. The task works
 out the addon from the Freight's Warehouse (they share the addon's name), looks up the addon in
 the `addons` ConfigMap, and pins that cluster's `<cluster>.<addon>` Application to the
-Freight's chart version and shared-values commit.
+Freight's chart version and shared-values commit. An addon with no chart in the ConfigMap is
+kept entirely in this repo, and only its commit is pinned.
 
 The ConfigMap repeats each addon's chart location from its Warehouse, because Kargo can't yet
 read it from the Freight. [Future improvements](docs/future-improvements.md) lists this and the
@@ -219,9 +223,10 @@ clusters. Two things select those clusters, and they must agree:
 
 ### Adding an addon to the waves
 
-1. Add the addon's chart to the `addons` ConfigMap, spelled as its Application spells it:
-   `<addon>.repoURL` (an OCI registry without `oci://`, or an `https://` Helm repository)
-   and `<addon>.chart`. Add `<addon>.clouds` if it runs only on some clouds.
+1. For an upstream chart, add it to the `addons` ConfigMap, spelled as its Application spells
+   it: `<addon>.repoURL` (an OCI registry without `oci://`, or an `https://` Helm repository)
+   and `<addon>.chart`. Add `<addon>.clouds` if it runs only on some clouds. An addon kept
+   entirely in this repo needs no entry unless it sets `clouds`.
 2. Add the addon's Warehouse to `requestedFreight` in every Stage.
 
 ## Kargo Targets

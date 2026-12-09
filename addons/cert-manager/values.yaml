@@ -11,6 +11,11 @@ crds:
   enabled: true
   keep: true
 
+# From cluster-defaults. On a new cluster, cert-manager's pods are rejected until
+# cluster-defaults has created the class, and start once it has.
+global:
+  priorityClassName: platform-critical
+
 # Requests so the scheduler reserves room for cert-manager everywhere. The chart sets none.
 resources:
   requests:
