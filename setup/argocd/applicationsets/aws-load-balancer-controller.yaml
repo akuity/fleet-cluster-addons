@@ -45,6 +45,7 @@ spec:
           ignoreMissingValueFiles: true
           valueFiles:
           - $values/addons/aws-load-balancer-controller/values.yaml
+          - $values/addons/aws-load-balancer-controller/values-{{ index (splitList "-" .path.basename) 0 }}.yaml
           - $inventory/clusters/{{ .path.basename }}/aws-load-balancer-controller/values.yaml
           # Required values that differ per cluster but follow from facts the fleet already has,
           # so nobody writes them per cluster. These take precedence over the values files.

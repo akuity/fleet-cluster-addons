@@ -88,22 +88,29 @@ inventory, the ApplicationSet and the Warehouse (e.g. `cert-manager`).
 
 ## Addon values
 
-Helm values for an addon come in two layers, applied in this order (later wins):
+Helm values for an addon come in three layers, applied in this order (later wins). Every layer
+is optional.
 
 1. **Shared values**: `addons/<addon>/values.yaml` in this repo. Your organization's
-   preferences for the addon, the same on every cluster: HA replica counts,
-   PodDisruptionBudgets, whether CRDs are installed, resource requests, and so on. Changes are
-   **promoted through the rollout waves**.
-2. **Per-cluster values**: `clusters/<cluster>/<addon>/values.yaml` in the inventory repo.
-   Only values that differ by cluster, such as a DNS zone, a cloud IAM role or a unique cluster
-   ID. Most clusters have none for most addons, and the file is simply absent. Changes are
-   **applied on merge**, to that cluster only.
+   preferences for the addon, the same on every cluster: whether CRDs are installed, baseline
+   resource requests, and so on.
+2. **Environment values**: `addons/<addon>/values-<env>.yaml` in this repo, chosen from the
+   `env` segment of the cluster's name. What differs between production and non-production,
+   such as replica counts and PodDisruptionBudgets in `values-prd.yaml`.
+3. **Per-cluster values**: `clusters/<cluster>/<addon>/values.yaml` in the inventory repo.
+   Exceptions for one cluster, such as more memory on an unusually large cluster. Most clusters
+   have none for most addons.
+
+Layers 1 and 2 are **promoted through the rollout waves**: a change to `values-prd.yaml` passes
+through `tst` and `stg` without effect, then reaches production one wave at a time. Layer 3 is
+**applied on merge**, to that cluster only.
 
 Rules:
 
-- Put a value in the shared file unless it truly differs per cluster.
+- Put a value in the lowest layer it applies to: shared unless it differs by environment,
+  environment unless it differs by cluster.
 - Don't write values that can be derived from the cluster's name or `params.yaml` (cluster
-  name, env, cloud, region, ...) into per-cluster files. They are filled in automatically, so a
+  name, env, cloud, region, ...) into any values file. The ApplicationSet sets them, so a
   copy in a values file would only go stale.
 - If a new addon version needs a new per-cluster value, merge the value to the inventory
   *before* that version is promoted.

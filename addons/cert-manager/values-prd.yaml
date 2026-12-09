@@ -1,0 +1,27 @@
+# Production clusters only (env prd), layered over values.yaml. Non-prod clusters run the
+# chart's single replica of each component to save cost.
+
+# High availability: two replicas of each component, each protected by a PodDisruptionBudget so
+# node drains don't take a component down entirely. Replicas and PDBs go together: a PDB with
+# minAvailable: 1 on a single replica would block every drain.
+replicaCount: 2
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+webhook:
+  replicaCount: 2
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+
+cainjector:
+  replicaCount: 2
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+
+# A memory limit, so a runaway controller is restarted rather than starving its node.
+resources:
+  limits:
+    memory: 512Mi

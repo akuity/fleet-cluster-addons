@@ -31,8 +31,9 @@ An addon that runs on only some clusters narrows the glob on the cluster's name,
 | 3 | The inventory repo, `ref: inventory` (`$inventory`) | Always `main`, never pinned: a per-cluster edit reaches only that cluster, on merge |
 
 - **Values files**, later wins: `$values/addons/<addon>/values.yaml`, then
+  `$values/addons/<addon>/values-<env>.yaml` (env from the cluster's name), then
   `$inventory/clusters/<cluster>/<addon>/values.yaml`. `ignoreMissingValueFiles` is set because
-  most clusters have no per-cluster file.
+  most addons have no file for most environments and clusters.
 - **Template `targetRevision`s** for sources 1 and 2 are only used when an Application is
   created, e.g. for a new cluster, until its Stage is next promoted. Kargo sets them from then
   on.

@@ -1,9 +1,9 @@
 # Organization-wide values for the upstream cert-manager chart, applied to every cluster.
-# Per-cluster overrides, where needed, go in clusters/<cluster>/cert-manager/values.yaml in the
-# fleet-cluster-inventory repo.
+# Layered under values-<env>.yaml (by the cluster's env) and the cluster's own values in the
+# fleet-cluster-inventory repo (clusters/<cluster>/cert-manager/values.yaml).
 #
 # A change here is promoted through the rollout waves like a chart upgrade: the cert-manager
-# Warehouse watches this file.
+# Warehouse watches this folder.
 
 # Install and upgrade the CRDs with the chart, and keep them if the release is ever deleted
 # (deleting them would delete every Certificate and Issuer in the cluster).
@@ -11,21 +11,8 @@ crds:
   enabled: true
   keep: true
 
-# High availability: two replicas of each component, each protected by a PodDisruptionBudget so
-# node drains don't take a component down entirely.
-replicaCount: 2
-podDisruptionBudget:
-  enabled: true
-  minAvailable: 1
-
-webhook:
-  replicaCount: 2
-  podDisruptionBudget:
-    enabled: true
-    minAvailable: 1
-
-cainjector:
-  replicaCount: 2
-  podDisruptionBudget:
-    enabled: true
-    minAvailable: 1
+# Requests so the scheduler reserves room for cert-manager everywhere. The chart sets none.
+resources:
+  requests:
+    cpu: 10m
+    memory: 64Mi
