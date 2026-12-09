@@ -5,6 +5,13 @@ applied: the Argo CD ApplicationSets and AppProject, and the Kargo Project, Ware
 TargetSet, PromotionTask and `addons` ConfigMap. To try them without any clusters, use the
 [Simulation](../sim/README.md).
 
+The Warehouses find only each addon's newest version. Create Freight for a few older ones too,
+so there are versions to promote and roll back to:
+
+```sh
+hack/seed-freight.sh
+```
+
 The fleet, from the inventory repo:
 
 | Stage | Clusters | At a time (`maxConcurrent`) |
@@ -117,7 +124,8 @@ tst-aws-apac-au-sydney-001.cert-manager  v1.21.3   main
 ...
 ```
 
-Promote it as in example 1, starting from its Freight:
+Promote it as in example 1, starting from its Freight. Pick an older version, then promote
+the newest to see an upgrade, or the older one again to roll back:
 
 ```sh
 kargo get freight --project=cluster-addons --warehouse=cert-manager

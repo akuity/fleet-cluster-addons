@@ -11,6 +11,23 @@ depends on them.
 To see it in action, start with the [Walkthrough](docs/walkthrough.md). To run promotions without
 any clusters, use the [Simulation](sim/README.md).
 
+## What this demonstrates
+
+| Feature | Example |
+|---|---|
+| Fleet-wide addons, on every cluster | [cluster-defaults](addons/README.md) |
+| Three layers of values: shared, group (cloud, env) and per-cluster | [cert-manager](addons/README.md#cert-manager) |
+| Addons on one cloud only | [aws-load-balancer-controller, on AWS](#addons-on-some-clusters-only) |
+| Optional addons, on clusters that opt in | [external-dns](#addons-on-some-clusters-only) |
+| Manifests that differ by cloud | [cluster-defaults' StorageClass; cert-manager's ClusterIssuers](addons/README.md) |
+| Upstream Helm charts, from OCI and HTTP repositories | [cert-manager (OCI), external-dns (HTTP)](#addon-warehouses) |
+| Addons kept entirely in this repo, as plain YAML | [cluster-defaults](#addon-warehouses) |
+| Rollout waves across the fleet, a share of each wave's clusters at a time | [`tst` → `stg` → `prd.<geo>`](#rollout-waves) |
+| Promotions that pin a revision, without writing to Git | [every addon](docs/why-argocd-update.md) |
+| Cluster-specific overrides, applied on merge without waiting for the waves | [cert-manager's memory overrides, in the inventory repo](#two-repositories) |
+| Ordering within an addon | [cert-manager's ClusterIssuers after its chart](#ordering-within-an-addon) |
+
+
 ## Two repositories
 
 The fleet is managed from two Git repositories, because fleet-wide changes and single-cluster
@@ -59,7 +76,8 @@ The manifests in `setup/` point at the upstream repositories,
 │       └── common/, <cloud>/     # instead of an upstream chart: plain YAML kept in this repo
 ├── docs/                         # design notes and guides
 ├── hack/
-│   └── fork.sh                   # points setup/ and sim/ at your forks
+│   ├── fork.sh                   # points manifests at your forks
+│   └── seed-freight.sh           # creates Freight for older addon versions
 ├── sim/                          # runs promotions without Argo CD or clusters
 └── setup/
     ├── argocd/
@@ -156,6 +174,9 @@ everything that defines the addon, so one promotion moves all of it together:
 
   A commit that touches only other addons produces no new Freight for this addon. Per-cluster
   values are in the inventory repo, so they never produce Freight.
+
+A new Warehouse finds only each addon's newest version. To also have older versions to promote
+and roll back to, `hack/seed-freight.sh` creates Freight for them.
 
 ## One source per repository in each Application
 
