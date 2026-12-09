@@ -26,9 +26,10 @@ you're adding.
 ## aws-load-balancer-controller
 
 - **Selected by cluster attribute.** Only AWS clusters get it: the ApplicationSet globs the
-  inventory for `clusters/*.aws.*/params.yaml`, and the PromotionTask skips other clusters
+  inventory for `clusters/*-aws-*/params.yaml`, and the PromotionTask skips other clusters
   (`aws-load-balancer-controller.clouds: aws` in `setup/kargo/addons.yaml`).
 - **Per-cluster values with nothing written per cluster.** The chart requires `clusterName` and
-  `region`. The ApplicationSet sets them from the cluster's name and `params.yaml`.
+  `region`. The ApplicationSet sets them from the cluster's name (the EKS cluster has the
+  fleet name) and `params.yaml`.
 - **Depends on another addon.** Its webhook certificate comes from cert-manager. On a new
   cluster it retries until cert-manager's CRDs exist.

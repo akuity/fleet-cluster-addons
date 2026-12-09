@@ -1,10 +1,5 @@
-# One cert-manager Application per cluster in the inventory, named <cluster>.cert-manager.
-#
-# Each Application has three sources:
-#   1. the upstream chart                 - version pinned by Kargo
-#   2. shared values and the cloud's ClusterIssuers (this repo) - commit pinned by Kargo
-#   3. per-cluster values (inventory)     - always main, never pinned
-# See docs/why-two-repos.md for why per-cluster values come from a separate repo.
+# cert-manager on every cluster, with its cloud's ClusterIssuers. See README.md in this folder
+# for what all ApplicationSets share.
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
@@ -14,25 +9,13 @@ spec:
   goTemplate: true
   goTemplateOptions: ["missingkey=error"]
   generators:
-  # One element per cluster: every clusters/<cluster>/params.yaml in the inventory, the same
-  # files the Kargo TargetSet reads. .path.basename is the cluster's name.
   - git:
       repoURL: https://github.com/akuity/fleet-cluster-inventory.git
       revision: main
       files:
       - path: clusters/*/params.yaml
-  # Removing a cluster from the inventory deletes its Applications but leaves cert-manager
-  # running on the cluster. Uninstalling an addon should be deliberate, not a side effect of
-  # editing the inventory.
   syncPolicy:
     preserveResourcesOnDeletion: true
-  # Kargo owns the chart version and shared-values commit of every Application. Don't let the
-  # ApplicationSet revert them.
-  #
-  # Caution: Argo CD replaces the whole sources list when anything else in it changes. Editing
-  # the template's sources (e.g. adding a values file) resets every Application to the
-  # template's targetRevisions below, until each Stage is promoted again. Bump those to the
-  # latest promoted values in the same change.
   ignoreApplicationDifferences:
   - jqPathExpressions:
     - .spec.sources[] | select(.chart == "cert-manager").targetRevision
@@ -42,44 +25,36 @@ spec:
       name: '{{ .path.basename }}.cert-manager'
       labels:
         addon: cert-manager
-        env: '{{ index (splitList "." .path.basename) 0 }}'
-        cloud: '{{ index (splitList "." .path.basename) 1 }}'
-        geo: '{{ index (splitList "." .path.basename) 2 }}'
-        metro: '{{ index (splitList "." .path.basename) 3 }}'
-        country: '{{ index (splitList "-" (index (splitList "." .path.basename) 3)) 0 }}'
+        env: '{{ index (splitList "-" .path.basename) 0 }}'
+        cloud: '{{ index (splitList "-" .path.basename) 1 }}'
+        geo: '{{ index (splitList "-" .path.basename) 2 }}'
+        country: '{{ index (splitList "-" .path.basename) 3 }}'
+        city: '{{ index (splitList "-" .path.basename) 4 }}'
       annotations:
-        # The Kargo Stage allowed to update this Application. Must match the Stage names in
-        # setup/kargo/stages/: tst and stg are one Stage each, prd has one Stage per geo.
-        kargo.akuity.io/authorized-stage: 'cluster-addons:{{ if hasPrefix "prd." .path.basename }}prd.{{ index (splitList "." .path.basename) 2 }}{{ else }}{{ index (splitList "." .path.basename) 0 }}{{ end }}'
+        kargo.akuity.io/authorized-stage: 'cluster-addons:{{ if hasPrefix "prd-" .path.basename }}prd.{{ index (splitList "-" .path.basename) 2 }}{{ else }}{{ index (splitList "-" .path.basename) 0 }}{{ end }}'
     spec:
       project: cluster-addons
       sources:
-      # 1. The upstream chart. A repoURL without oci:// is how Argo CD addresses an OCI Helm
-      # registry; this one is public, so it needs no repository secret.
+      # A repoURL without oci:// is how Argo CD addresses an OCI Helm registry; this one is
+      # public, so it needs no repository secret.
       - repoURL: quay.io/jetstack/charts
         chart: cert-manager
-        # Only used when the Application is created, e.g. for a newly added cluster, until its
-        # Stage is next promoted. Kargo sets it from then on.
         targetRevision: v1.21.3
         helm:
           releaseName: cert-manager
-          # Most clusters have no per-cluster values file.
           ignoreMissingValueFiles: true
           valueFiles:
           - $values/addons/cert-manager/values.yaml
           - $inventory/clusters/{{ .path.basename }}/cert-manager/values.yaml
-      # 2. Shared values, and the ClusterIssuers for the cluster's cloud.
+      # Also deploys the ClusterIssuers for the cluster's cloud.
       - repoURL: https://github.com/akuity/fleet-cluster-addons.git
         ref: values
-        path: addons/cert-manager/issuers/{{ index (splitList "." .path.basename) 1 }}
-        # Only used when the Application is created. Kargo pins it to a commit from then on.
+        path: addons/cert-manager/issuers/{{ index (splitList "-" .path.basename) 1 }}
         targetRevision: main
-      # 3. Per-cluster values. Always main: an edit reaches only this cluster, on merge.
       - repoURL: https://github.com/akuity/fleet-cluster-inventory.git
         ref: inventory
         targetRevision: main
       destination:
-        # Clusters are registered with Argo CD under their fleet name.
         name: '{{ .path.basename }}'
         namespace: cert-manager
       syncPolicy:

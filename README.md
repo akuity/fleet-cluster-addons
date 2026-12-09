@@ -59,6 +59,7 @@ The manifests in `setup/` point at the upstream repositories,
     ├── argocd/
     │   ├── appproject.yaml       # the cluster-addons Argo CD project
     │   └── applicationsets/
+    │       ├── README.md         # the structure all ApplicationSets share
     │       └── <addon>.yaml      # one ApplicationSet per addon: an Application per cluster
     └── kargo/
         ├── addons.yaml           # ConfigMap: what the PromotionTask needs to know per addon
@@ -203,7 +204,7 @@ An addon can run on only some clusters, such as the AWS Load Balancer Controller
 clusters. Two things select those clusters, and they must agree:
 
 - **Argo CD**: the addon's ApplicationSet creates Applications only for matching clusters, by
-  globbing the inventory on the cluster's name (`clusters/*.aws.*/params.yaml`).
+  globbing the inventory on the cluster's name (`clusters/*-aws-*/params.yaml`).
 - **Kargo**: Stages are shared by all addons, so they still promote the addon's Freight to every
   cluster in the wave. `<addon>.clouds` in the `addons` ConfigMap tells the PromotionTask which
   clusters to skip; otherwise their promotions would fail looking for an Application that
@@ -227,8 +228,8 @@ repo. Each Target is named after its cluster, and carries the following labels a
 | `env` | name segment 1 | yes | yes |
 | `cloud` | name segment 2 | yes | yes |
 | `geo` | name segment 3 | yes | yes |
-| `metro` | name segment 4 | yes | yes |
-| `country` | `metro` up to the first `-` | yes | yes |
+| `country` | name segment 4 | yes | yes |
+| `city` | name segment 5 | yes | yes |
 | `region` | `params.yaml` | no | yes |
 
 - **Labels** are for *selecting* clusters, e.g. a Stage that targets `env: stg, geo: eu`.

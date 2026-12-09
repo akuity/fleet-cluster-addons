@@ -1,10 +1,5 @@
-# One aws-load-balancer-controller Application per AWS cluster in the inventory, named
-# <cluster>.aws-load-balancer-controller. Clusters on other clouds get none.
-#
-# Each Application has three sources:
-#   1. the upstream chart                 - version pinned by Kargo
-#   2. shared values (this repo)          - commit pinned by Kargo
-#   3. per-cluster values (inventory)     - always main, never pinned
+# aws-load-balancer-controller on AWS clusters only. See README.md in this folder for what all
+# ApplicationSets share.
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
@@ -14,18 +9,15 @@ spec:
   goTemplate: true
   goTemplateOptions: ["missingkey=error"]
   generators:
-  # Only AWS clusters: the cloud is the second segment of the cluster's name
-  # (<env>.<cloud>.<geo>.<metro>.<id>). Kargo must skip the same clusters: see the addon's
-  # clouds setting in setup/kargo/addons.yaml.
+  # Only AWS clusters. Must agree with aws-load-balancer-controller.clouds in
+  # setup/kargo/addons.yaml.
   - git:
       repoURL: https://github.com/akuity/fleet-cluster-inventory.git
       revision: main
       files:
-      - path: clusters/*.aws.*/params.yaml
+      - path: clusters/*-aws-*/params.yaml
   syncPolicy:
     preserveResourcesOnDeletion: true
-  # Kargo owns the chart version and shared-values commit. See the caution in cert-manager.yaml:
-  # editing the template's sources resets them.
   ignoreApplicationDifferences:
   - jqPathExpressions:
     - .spec.sources[] | select(.chart == "aws-load-balancer-controller").targetRevision
@@ -35,20 +27,18 @@ spec:
       name: '{{ .path.basename }}.aws-load-balancer-controller'
       labels:
         addon: aws-load-balancer-controller
-        env: '{{ index (splitList "." .path.basename) 0 }}'
-        cloud: '{{ index (splitList "." .path.basename) 1 }}'
-        geo: '{{ index (splitList "." .path.basename) 2 }}'
-        metro: '{{ index (splitList "." .path.basename) 3 }}'
-        country: '{{ index (splitList "-" (index (splitList "." .path.basename) 3)) 0 }}'
+        env: '{{ index (splitList "-" .path.basename) 0 }}'
+        cloud: '{{ index (splitList "-" .path.basename) 1 }}'
+        geo: '{{ index (splitList "-" .path.basename) 2 }}'
+        country: '{{ index (splitList "-" .path.basename) 3 }}'
+        city: '{{ index (splitList "-" .path.basename) 4 }}'
       annotations:
-        kargo.akuity.io/authorized-stage: 'cluster-addons:{{ if hasPrefix "prd." .path.basename }}prd.{{ index (splitList "." .path.basename) 2 }}{{ else }}{{ index (splitList "." .path.basename) 0 }}{{ end }}'
+        kargo.akuity.io/authorized-stage: 'cluster-addons:{{ if hasPrefix "prd-" .path.basename }}prd.{{ index (splitList "-" .path.basename) 2 }}{{ else }}{{ index (splitList "-" .path.basename) 0 }}{{ end }}'
     spec:
       project: cluster-addons
       sources:
-      # 1. The upstream chart, from a classic (HTTPS) Helm repository.
       - repoURL: https://aws.github.io/eks-charts
         chart: aws-load-balancer-controller
-        # Only used when the Application is created. Kargo sets it from then on.
         targetRevision: 3.7.1
         helm:
           releaseName: aws-load-balancer-controller
@@ -57,17 +47,13 @@ spec:
           - $values/addons/aws-load-balancer-controller/values.yaml
           - $inventory/clusters/{{ .path.basename }}/aws-load-balancer-controller/values.yaml
           # Required values that differ per cluster but follow from facts the fleet already has,
-          # so nobody writes them per cluster. Assumes the EKS cluster is named like the fleet
-          # cluster. These take precedence over the values files.
+          # so nobody writes them per cluster. These take precedence over the values files.
           valuesObject:
-            clusterName: '{{ .path.basename }}'   # from the cluster's name
+            clusterName: '{{ .path.basename }}'   # the EKS cluster has the fleet name
             region: '{{ .region }}'               # from the cluster's params.yaml
-      # 2. Shared values.
       - repoURL: https://github.com/akuity/fleet-cluster-addons.git
         ref: values
-        # Only used when the Application is created. Kargo pins it to a commit from then on.
         targetRevision: main
-      # 3. Per-cluster values. Always main: an edit reaches only this cluster, on merge.
       - repoURL: https://github.com/akuity/fleet-cluster-inventory.git
         ref: inventory
         targetRevision: main

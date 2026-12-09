@@ -8,10 +8,10 @@ spec:
   # clusters/<cluster>/params.yaml.
   # Adding a cluster to the fleet is adding a folder there; no change is needed here.
   #
-  # The folder name is the cluster's identity: <env>.<cloud>.<geo>.<metro>.<3-digit-id>
-  # (e.g. prd.aws.na.us-virginia.003). The generator exposes the matched file's repo-relative
-  # path as resource.path, so the cluster name is its 2nd segment, and env, cloud, geo, metro and
-  # country (the metro's <country>- prefix) are parsed from that name.
+  # The folder name is the cluster's identity: <env>-<cloud>-<geo>-<country>-<city>-<id>
+  # (e.g. prd-aws-na-us-virginia-003). The generator exposes the matched file's repo-relative
+  # path as resource.path, so the cluster name is its 2nd segment, and env, cloud, geo, country
+  # and city are the name's first five segments.
   #
   # params.yaml holds only what the name can't express (e.g. the cloud provider's region name).
   # Its values must be flat strings.
@@ -26,17 +26,17 @@ spec:
     metadata:
       name: '${{split(resource.path, "/")[1]}}'
       labels:
-        env: '${{split(split(resource.path, "/")[1], ".")[0]}}'
-        cloud: '${{split(split(resource.path, "/")[1], ".")[1]}}'
-        geo: '${{split(split(resource.path, "/")[1], ".")[2]}}'
-        metro: '${{split(split(resource.path, "/")[1], ".")[3]}}'
-        country: '${{split(split(split(resource.path, "/")[1], ".")[3], "-")[0]}}'
+        env: '${{split(split(resource.path, "/")[1], "-")[0]}}'
+        cloud: '${{split(split(resource.path, "/")[1], "-")[1]}}'
+        geo: '${{split(split(resource.path, "/")[1], "-")[2]}}'
+        country: '${{split(split(resource.path, "/")[1], "-")[3]}}'
+        city: '${{split(split(resource.path, "/")[1], "-")[4]}}'
     spec:
       params:
         cluster: '${{split(resource.path, "/")[1]}}'
-        env: '${{split(split(resource.path, "/")[1], ".")[0]}}'
-        cloud: '${{split(split(resource.path, "/")[1], ".")[1]}}'
-        geo: '${{split(split(resource.path, "/")[1], ".")[2]}}'
-        metro: '${{split(split(resource.path, "/")[1], ".")[3]}}'
-        country: '${{split(split(split(resource.path, "/")[1], ".")[3], "-")[0]}}'
+        env: '${{split(split(resource.path, "/")[1], "-")[0]}}'
+        cloud: '${{split(split(resource.path, "/")[1], "-")[1]}}'
+        geo: '${{split(split(resource.path, "/")[1], "-")[2]}}'
+        country: '${{split(split(resource.path, "/")[1], "-")[3]}}'
+        city: '${{split(split(resource.path, "/")[1], "-")[4]}}'
         region: '${{resource.region}}'
