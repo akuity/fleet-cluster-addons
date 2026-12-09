@@ -12,6 +12,8 @@ spec:
   requestedFreight:
   - origin: {kind: Warehouse, name: cert-manager}
     sources: {stages: [stg]}
+  - origin: {kind: Warehouse, name: aws-load-balancer-controller}
+    sources: {stages: [stg]}
   targets:
     selectors:
     - matchLabels:

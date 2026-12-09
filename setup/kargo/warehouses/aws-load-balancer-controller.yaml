@@ -1,0 +1,24 @@
+# Discovers changes to the AWS Load Balancer Controller. Each Freight pairs two things, promoted
+# together through the fleet's rollout waves:
+#   - a version of the upstream aws-load-balancer-controller Helm chart
+#   - a commit of this repo's shared aws-load-balancer-controller values
+# It is promoted through every Stage, but only AWS clusters run it: the promote task skips the
+# others (see setup/kargo/addons.yaml).
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Warehouse
+metadata:
+  name: aws-load-balancer-controller
+  namespace: cluster-addons
+spec:
+  subscriptions:
+  - chart:
+      # A classic (HTTPS) Helm repository: the chart is named separately from the repo.
+      repoURL: https://aws.github.io/eks-charts
+      name: aws-load-balancer-controller
+      # Stable 3.x releases only. A new major version is a deliberate change.
+      semverConstraint: ^3.0.0
+  - git:
+      repoURL: https://github.com/akuity/fleet-cluster-addons.git
+      branch: main
+      includePaths:
+      - addons/aws-load-balancer-controller

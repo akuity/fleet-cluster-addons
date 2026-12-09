@@ -14,25 +14,33 @@ spec:
   # The addon being promoted is the Warehouse the Freight came from.
   - name: addon
     value: ${{ ctx.targetFreight.origin.name }}
-  # Where the addon's chart lives, spelled as the Argo CD Application spells it
-  # (see addon-charts.yaml).
+  # The addon's settings (see addons.yaml).
   - name: chartRepoURL
-    value: ${{ configMap("addon-charts")[vars.addon + ".repoURL"] }}
+    value: ${{ configMap("addons")[vars.addon + ".repoURL"] }}
   - name: chart
-    value: ${{ configMap("addon-charts")[vars.addon + ".chart"] }}
+    value: ${{ configMap("addons")[vars.addon + ".chart"] }}
+  - name: clouds
+    value: ${{ configMap("addons")[vars.addon + ".clouds"] }}
   - name: valuesRepoURL
     value: https://github.com/akuity/fleet-cluster-addons.git
   steps:
   - uses: argocd-update
+    # Skip clusters the addon doesn't run on: they have no Application to update.
+    if: ${{ vars.clouds == "" || target.params.cloud in split(vars.clouds, ",") }}
     config:
       apps:
       # The ApplicationSets name each Application <cluster>.<addon>.
       - name: ${{ target.name }}.${{ vars.addon }}
         sources:
-        # The upstream chart. The Warehouse subscribes to it as oci://<repoURL>/<chart>.
+        # The upstream chart. Kargo names an OCI chart oci://<registry>/<chart>, and an HTTPS
+        # one by repository URL plus chart name.
         - repoURL: ${{ vars.chartRepoURL }}
           chart: ${{ vars.chart }}
-          desiredRevision: ${{ chartFrom("oci://" + vars.chartRepoURL + "/" + vars.chart, warehouse(vars.addon)).Version }}
+          desiredRevision: >-
+            ${{ (hasPrefix(vars.chartRepoURL, "https://")
+              ? chartFrom(vars.chartRepoURL, vars.chart, warehouse(vars.addon))
+              : chartFrom("oci://" + vars.chartRepoURL + "/" + vars.chart, warehouse(vars.addon))
+            ).Version }}
           updateTargetRevision: true
         # The shared values in this repo.
         - repoURL: ${{ vars.valuesRepoURL }}

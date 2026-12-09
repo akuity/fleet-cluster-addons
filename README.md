@@ -61,7 +61,7 @@ The manifests in `setup/` point at the upstream repositories,
     │   └── applicationsets/
     │       └── <addon>.yaml      # one ApplicationSet per addon: an Application per cluster
     └── kargo/
-        ├── addon-charts.yaml     # ConfigMap: each addon's chart location
+        ├── addons.yaml           # ConfigMap: what the PromotionTask needs to know per addon
         ├── project.yaml          # the cluster-addons Kargo Project
         ├── promotiontask.yaml    # how to promote any addon's Freight to one cluster
         ├── targetset.yaml        # turns the inventory into Kargo Targets
@@ -77,7 +77,7 @@ The manifests in `setup/` point at the upstream repositories,
 | `setup/argocd/` | Argo CD resources. Apply `appproject.yaml` before the ApplicationSets. |
 | `setup/argocd/applicationsets/` | One ApplicationSet per addon, generating one Application per cluster in the inventory, named `<cluster>.<addon>`. |
 | `setup/kargo/` | Kargo resources for the `cluster-addons` project. Apply `project.yaml` first, because it creates the namespace the others live in. |
-| `setup/kargo/addon-charts.yaml` | ConfigMap with each addon's chart location, read by the PromotionTask. |
+| `setup/kargo/addons.yaml` | ConfigMap with each addon's chart location and the clouds it runs on, read by the PromotionTask. |
 | `setup/kargo/promotiontask.yaml` | The one PromotionTask every Stage runs. |
 | `setup/kargo/stages/` | One Stage per rollout wave, shared by all addons. |
 | `setup/kargo/warehouses/` | One Warehouse per addon. |
@@ -189,14 +189,31 @@ tst → stg → prd.latam → prd.apac → prd.eu → prd.na → prd.gov
 ### How a promotion works
 
 Every Stage runs the same PromotionTask, `promote`, for each of its clusters. The task works
-out the addon from the Freight's Warehouse (they share the addon's name), looks up the addon's
-chart in the `addon-charts` ConfigMap, and pins that cluster's `<cluster>.<addon>` Application
-to the Freight's chart version and shared-values commit.
+out the addon from the Freight's Warehouse (they share the addon's name), looks up the addon in
+the `addons` ConfigMap, and pins that cluster's `<cluster>.<addon>` Application to the
+Freight's chart version and shared-values commit.
+
+The ConfigMap repeats each addon's chart location from its Warehouse, because Kargo can't yet
+read it from the Freight. [Future improvements](docs/future-improvements.md) lists this and the
+other upstream features that would simplify this repo.
+
+### Addons on some clusters only
+
+An addon can run on only some clusters, such as the AWS Load Balancer Controller on AWS
+clusters. Two things select those clusters, and they must agree:
+
+- **Argo CD**: the addon's ApplicationSet creates Applications only for matching clusters, by
+  globbing the inventory on the cluster's name (`clusters/*.aws.*/params.yaml`).
+- **Kargo**: Stages are shared by all addons, so they still promote the addon's Freight to every
+  cluster in the wave. `<addon>.clouds` in the `addons` ConfigMap tells the PromotionTask which
+  clusters to skip; otherwise their promotions would fail looking for an Application that
+  doesn't exist.
 
 ### Adding an addon to the waves
 
-1. Add the addon's chart to the `addon-charts` ConfigMap, spelled as its Application spells
-   it: `<addon>.repoURL` (registry, without `oci://`) and `<addon>.chart`.
+1. Add the addon's chart to the `addons` ConfigMap, spelled as its Application spells it:
+   `<addon>.repoURL` (an OCI registry without `oci://`, or an `https://` Helm repository)
+   and `<addon>.chart`. Add `<addon>.clouds` if it runs only on some clouds.
 2. Add the addon's Warehouse to `requestedFreight` in every Stage.
 
 ## Kargo Targets

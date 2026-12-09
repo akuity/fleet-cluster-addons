@@ -1,0 +1,13 @@
+# Organization-wide values for the upstream aws-load-balancer-controller chart, applied to every
+# AWS cluster.
+#
+# clusterName and region are not set here: they differ per cluster and are derived from the
+# cluster's name and params.yaml by the ApplicationSet.
+
+# Get the webhook's TLS certificate from cert-manager. Otherwise the chart generates a new one
+# on every render, and Argo CD would always show the Application as out of sync.
+enableCertManager: true
+
+# The chart runs 2 replicas by default; keep one up during node drains.
+podDisruptionBudget:
+  maxUnavailable: 1
