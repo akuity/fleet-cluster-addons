@@ -1,0 +1,6 @@
+# The Kargo Project for cluster addons. Kargo creates a namespace of the same name, which holds
+# every other resource in setup/kargo/. Apply this first.
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Project
+metadata:
+  name: cluster-addons

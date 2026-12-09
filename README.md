@@ -1,94 +1,126 @@
 # Fleet Cluster Addons
 
 A reference repository for managing Kubernetes **cluster addons** (cert-manager, external-dns,
-ingress controllers, monitoring, policy engines, ...) across a fleet of hundreds to thousands
-of clusters, using **Kargo fleet management** and **Argo CD**.
+ingress controllers, monitoring, policy engines, ...) across a fleet of clusters,
+using **Kargo fleet management** and **Argo CD**.
 
 This repository is prescriptive: it shows one recommended way to structure a fleet. Fork it
 and adapt it to your own clusters and addons, but keep the conventions below. The tooling
 depends on them.
 
+## Two repositories
+
+The fleet is managed from two Git repositories, because fleet-wide changes and single-cluster
+changes need different handling:
+
+| Repository | Holds | How changes reach clusters |
+|---|---|---|
+| **`fleet-cluster-addons`** (this repo) | Shared addon settings and the Kargo pipeline | Promoted by Kargo, one rollout wave at a time |
+| **`fleet-cluster-inventory`** | The list of clusters and their per-cluster settings | Applied on merge, to the one cluster affected |
+
+The inventory is the companion **`fleet-cluster-inventory`** repository, published alongside
+this one. Fork both. The manifests in `setup/` refer to the inventory as
+`https://github.com/my-org/fleet-cluster-inventory.git`, marked with a `TODO`: replace it with
+your fork's URL. The inventory's README documents its conventions: cluster naming,
+`params.yaml`, per-cluster values and adding a cluster.
+
+[Why two repositories](docs/why-two-repos.md) explains the reasons, the consequences, and
+what a single-repository layout could look like once two upstream features exist.
+
 ## Repository layout
 
 ```
 .
-├── inventory/
-│   └── clusters/
-│       └── <cluster>/            # one folder per cluster; the folder name is the cluster's identity
-│           └── params.yaml       # facts about the cluster that its name can't express
+├── addons/
+│   └── <addon>/
+│       └── values.yaml           # organization-wide values for the addon, used on every cluster
+├── docs/
+│   └── why-two-repos.md
 └── setup/
     └── kargo/
-        └── targetset.yaml        # turns the inventory into Kargo Targets
+        ├── project.yaml          # the cluster-addons Kargo Project
+        ├── targetset.yaml        # turns the inventory into Kargo Targets
+        └── warehouses/
+            └── <addon>.yaml      # one Warehouse per addon, named after the addon
 ```
 
 | Path | Purpose |
 |---|---|
-| `inventory/clusters/` | The source of truth for which clusters are in the fleet. |
-| `setup/kargo/` | Kargo resources for the `cluster-addons` project. |
+| `addons/<addon>/` | Everything this repo owns for an addon that applies fleet-wide. |
+| `setup/kargo/` | Kargo resources for the `cluster-addons` project. Apply `project.yaml` first, because it creates the namespace the others live in. |
+| `setup/kargo/warehouses/` | One Warehouse per addon. |
 
-## The cluster inventory
+`<addon>` is the same name everywhere: the `addons/` folder, the per-cluster folder in the
+inventory and the Warehouse (e.g. `cert-manager`).
 
-Every cluster in the fleet has exactly one folder under `inventory/clusters/`. To add a
-cluster, add a folder. To remove a cluster, delete its folder. Nothing else needs to change:
-the TargetSet discovers clusters by globbing `inventory/clusters/*/params.yaml`.
+## Addon values
 
-### Cluster naming
+Helm values for an addon come in two layers, applied in this order (later wins):
 
-The folder name is the cluster's name and its only identity. It follows this pattern:
-
-```
-<env>.<cloud>.<geo>.<metro>.<id>
-```
-
-Example: `prd.aws.na.us-virginia.003`
-
-| Segment | Meaning | Values used in this repo |
-|---|---|---|
-| `env` | Environment | `tst`, `stg`, `prd` |
-| `cloud` | Cloud provider | `aws`, `gcp`, `azure` |
-| `geo` | Geography (a group of metros) | `na`, `latam`, `eu`, `apac`, `gov` |
-| `metro` | Metro area, as `<country>-<city>` | `us-virginia`, `de-frankfurt`, `jp-tokyo`, ... |
-| `id` | Zero-padded 3-digit number, unique within the metro | `001`, `002`, ... |
+1. **Shared values**: `addons/<addon>/values.yaml` in this repo. Your organization's
+   preferences for the addon, the same on every cluster: HA replica counts,
+   PodDisruptionBudgets, whether CRDs are installed, resource requests, and so on. Changes are
+   **promoted through the rollout waves**.
+2. **Per-cluster values**: `clusters/<cluster>/<addon>/values.yaml` in the inventory repo.
+   Only values that differ by cluster, such as a DNS zone, a cloud IAM role or a unique cluster
+   ID. Most clusters have none for most addons, and the file is simply absent. Changes are
+   **applied on merge**, to that cluster only.
 
 Rules:
 
-- Segments are lowercase and separated by `.`. Do not use `.` inside a segment.
-- `metro` is always `<ISO 3166-1 alpha-2 country code>-<city>`, with no other `-`. The
-  `country` attribute comes from the part before the `-`.
-- Names are never reused or renamed. A cluster's name is how Kargo and Argo CD track it.
-  Renaming a folder removes one cluster and adds a different one.
+- Put a value in the shared file unless it truly differs per cluster.
+- Don't write values that can be derived from the cluster's name or `params.yaml` (cluster
+  name, env, cloud, region, ...) into per-cluster files. They are filled in automatically, so a
+  copy in a values file would only go stale.
+- If a new addon version needs a new per-cluster value, merge the value to the inventory
+  *before* that version is promoted.
 
-The name has a fixed structure because every attribute in it becomes a label you can select
-clusters by, such as `env=prd`, `geo=eu`, `cloud=gcp` or `country=de`. Rollout waves,
-addon selection and configuration all key off these labels.
+## Addon Warehouses
 
-### `params.yaml`
+Each addon has one Warehouse, named after the addon (`cert-manager`). Its Freight pairs
+everything that defines the addon, so one promotion moves all of it together:
 
-`params.yaml` holds only facts about a cluster that **cannot be derived from its name**.
-Today that is the cloud provider's region identifier, because the same metro maps to a
-different region name on each cloud (`us-virginia` is `us-east-1` on AWS, `us-east4` on GCP
-and `eastus` on Azure).
+- **The upstream artifact**: a chart subscription (or an image or Git subscription for addons
+  that aren't distributed as a chart).
+  - Prefer the chart's OCI location when upstream publishes one.
+  - Always set a `semverConstraint`. Without one, Kargo selects pre-releases too. Constrain to
+    the current major version (`^1.0.0`), so that a new major version needs a deliberate
+    change.
+- **This repo's shared values for the addon**: a Git subscription limited to the addon's
+  folder:
 
-```yaml
-# inventory/clusters/prd.aws.na.us-virginia.003/params.yaml
-region: us-east-1
-```
+  ```yaml
+  includePaths:
+  - addons/<addon>
+  ```
 
-Rules:
+  A commit that touches only other addons produces no new Freight for this addon. Per-cluster
+  values are in the inventory repo, so they never produce Freight.
 
-- **Don't repeat what the name already says.** Leave `env`, `cloud`, `geo`, `metro` and the
-  cluster name out of the file. Duplicates go stale.
-- **Values must be flat strings.** Use `key: "value"` only: no nested maps, lists, numbers
-  or booleans. Quote values YAML would otherwise parse as non-strings (`"true"`, `"1.30"`).
-  The TargetSet generator rejects a file that breaks this rule, and that cluster gets no
-  Target.
-- **The file must not be empty.** Every cluster has at least `region`.
-- Keys are `camelCase`.
+## One source per repository in each Application
+
+An Argo CD Application may use a given Git repository in **at most one** of its sources.
+
+Argo CD requires every source of the same repository in one Application to resolve to the same
+commit ([argoproj/argo-cd#12159](https://github.com/argoproj/argo-cd/issues/12159)), and
+Kargo's `argocd-update` step can't tell two sources of the same repository apart
+([akuity/kargo#6614](https://github.com/akuity/kargo/issues/6614)). This is the reason the
+inventory is a separate repository. See [Why two repositories](docs/why-two-repos.md).
+
+Each addon Application therefore has these sources:
+
+- **The upstream chart**, pinned by Kargo to the promoted version.
+- **One `$values` source of this repo**, pinned by Kargo to the promoted commit.
+- **One `$inventory` source of the inventory repo**, always at `main` and never pinned.
+
+For a chart or manifests kept in this repo, use a single source of this repo, with shared
+values files given as repo-root paths (`/addons/<addon>/values.yaml`). Argo CD reads a leading
+`/` as the root of the repository.
 
 ## Kargo Targets
 
-`setup/kargo/targetset.yaml` generates one Kargo Target per inventory folder. Each Target
-is named after its cluster, and carries the following labels and params:
+`setup/kargo/targetset.yaml` generates one Kargo Target per cluster folder in the inventory
+repo. Each Target is named after its cluster, and carries the following labels and params:
 
 | Attribute | Source | Label | Param |
 |---|---|---|---|
@@ -103,18 +135,11 @@ is named after its cluster, and carries the following labels and params:
 - **Labels** are for *selecting* clusters, e.g. a Stage that targets `env: stg, geo: eu`.
 - **Params** are for *using* cluster attributes during a promotion.
 
-The TargetSet reads the cluster name from the third segment of the matched file's path
-(`inventory/clusters/<cluster>/params.yaml`). If you move the inventory, update the
-TargetSet.
+The TargetSet reads the cluster name from the second segment of the matched file's path
+(`clusters/<cluster>/params.yaml`). If you move the inventory, update the TargetSet.
 
 When you add a key to `params.yaml` that promotions need, add it to the TargetSet's
 `params`. Add it to `labels` as well if Stages need to select clusters by it.
 
-## Adding a cluster
-
-1. Register the cluster with Argo CD under its fleet name.
-2. Create `inventory/clusters/<cluster>/params.yaml` with at least `region`.
-3. Merge to `main`.
-
-Kargo re-reads the inventory every few minutes and creates the new Target. From then on the
-cluster is part of every Stage whose selectors match its labels.
+Adding a cluster is a change to the inventory repo only; see "Adding a cluster" in its
+README.

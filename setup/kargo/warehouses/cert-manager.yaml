@@ -1,0 +1,28 @@
+# Discovers changes to cert-manager. Each Freight pairs two things, promoted together through the
+# fleet's rollout waves:
+#   - a version of the upstream cert-manager Helm chart
+#   - a commit of this repo's shared cert-manager values
+# Per-cluster values live in the fleet-cluster-inventory repo and are not part of the Freight:
+# they reach their cluster on merge (see docs/why-two-repos.md).
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Warehouse
+metadata:
+  name: cert-manager
+  namespace: cluster-addons
+spec:
+  subscriptions:
+  - chart:
+      # cert-manager's recommended (OCI) chart location. An OCI repoURL identifies the chart
+      # itself, so no chart name is given.
+      repoURL: oci://quay.io/jetstack/charts/cert-manager
+      # Stable 1.x releases only. Without a constraint Kargo would also pick up pre-releases
+      # (e.g. v1.22.0-alpha.0). A new major version is a deliberate change: raise the constraint.
+      semverConstraint: ^1.0.0
+  - git:
+      # TODO: replace with the URL of your fork of this repo
+      repoURL: https://github.com/my-org/fleet-cluster-addons.git
+      branch: main
+      # Only commits that change cert-manager's shared values produce new Freight, so a values
+      # change rolls out through the waves instead of reaching every cluster at once.
+      includePaths:
+      - addons/cert-manager
