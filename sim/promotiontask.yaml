@@ -1,0 +1,62 @@
+# Simulation stand-in for setup/kargo/promotiontask.yaml, with the same name, so the Stages run
+# it unchanged. It decides exactly what the real task would update, records that as the step's
+# output, and then waits on httpbingo.org's delay endpoint instead of updating Argo CD. Nothing
+# is deployed.
+apiVersion: kargo.akuity.io/v1alpha1
+kind: PromotionTask
+metadata:
+  name: promote
+  namespace: cluster-addons
+spec:
+  vars:
+  # The same as the real task.
+  - name: addon
+    value: ${{ ctx.targetFreight.origin.name }}
+  - name: chartRepoURL
+    value: ${{ configMap("addons")[vars.addon + ".repoURL"] }}
+  - name: chart
+    value: ${{ configMap("addons")[vars.addon + ".chart"] }}
+  - name: clouds
+    value: ${{ configMap("addons")[vars.addon + ".clouds"] }}
+  - name: optional
+    value: ${{ configMap("addons")[vars.addon + ".optional"] }}
+  - name: valuesRepoURL
+    value: https://github.com/akuity/fleet-cluster-addons.git
+  # Whether the addon is enabled on this cluster: its cloud is one of the addon's clouds, and
+  # for an optional addon, the cluster opted in. If not, there's no Application to update.
+  - name: enabled
+    value: >-
+      ${{ (vars.clouds == "" || target.params.cloud in split(vars.clouds, ","))
+        && (vars.optional != true || vars.addon in target.params.addons) }}
+  steps:
+  # What the real task would set on the cluster's Application, and whether this simulated sync
+  # fails. Shown in the Promotion's step outputs.
+  - as: update
+    uses: compose-output
+    if: ${{ vars.enabled }}
+    config:
+      application: ${{ target.name }}.${{ vars.addon }}
+      chartVersion: >-
+        ${{ vars.chart == "" ? "" : (hasPrefix(vars.chartRepoURL, "https://")
+          ? chartFrom(vars.chartRepoURL, vars.chart, warehouse(vars.addon))
+          : chartFrom("oci://" + vars.chartRepoURL + "/" + vars.chart, warehouse(vars.addon))
+        ).Version }}
+      valuesCommit: ${{ commitFrom(vars.valuesRepoURL, warehouse(vars.addon)).ID }}
+      fails: >-
+        ${{ configMap("simulation").failClusters != ""
+          && target.name matches configMap("simulation").failClusters
+          && (configMap("simulation").failAddons == ""
+            || vars.addon matches configMap("simulation").failAddons) }}
+  # Stands in for Argo CD syncing the Application: waits, or fails for clusters set to fail.
+  # A failure is signalled with 418. Any other response, such as the service's own 429 or 503,
+  # matches neither expression, so Kargo retries instead of failing the cluster.
+  - uses: http
+    if: ${{ vars.enabled }}
+    config:
+      method: GET
+      url: >-
+        ${{ "https://httpbingo.org/"
+          + (task.outputs.update.fails ? "status/418" : "delay/" + configMap("simulation").delaySeconds) }}
+      timeout: 30s
+      successExpression: response.status == 200
+      failureExpression: response.status == 418

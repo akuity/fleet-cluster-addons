@@ -8,7 +8,8 @@ This repository is prescriptive: it shows one recommended way to structure a fle
 and adapt it to your own clusters and addons, but keep the conventions below. The tooling
 depends on them.
 
-To see it in action, start with the [Walkthrough](docs/walkthrough.md).
+To see it in action, start with the [Walkthrough](docs/walkthrough.md). To run promotions without
+any clusters, use the [Simulation](sim/README.md).
 
 ## Two repositories
 
@@ -58,7 +59,8 @@ The manifests in `setup/` point at the upstream repositories,
 │       └── common/, <cloud>/     # instead of an upstream chart: plain YAML kept in this repo
 ├── docs/                         # design notes and guides
 ├── hack/
-│   └── fork.sh                   # points setup/ at your forks
+│   └── fork.sh                   # points setup/ and sim/ at your forks
+├── sim/                          # runs promotions without Argo CD or clusters
 └── setup/
     ├── argocd/
     │   ├── appproject.yaml       # the cluster-addons Argo CD project
@@ -81,7 +83,7 @@ The manifests in `setup/` point at the upstream repositories,
 | `addons/<addon>/` | Everything this repo owns for an addon that applies fleet-wide. [`addons/README.md`](addons/README.md) explains what each example addon demonstrates. |
 | `setup/argocd/` | Argo CD resources. Apply `appproject.yaml` before the ApplicationSets. |
 | `setup/argocd/applicationsets/` | One ApplicationSet per addon, generating one Application per cluster in the inventory, named `<cluster>.<addon>`. |
-| `setup/kargo/` | Kargo resources for the `cluster-addons` project. Apply `project.yaml` first, because it creates the namespace the others live in. |
+| `setup/kargo/` | Kargo resources for the `cluster-addons` project. Apply them all with `kargo apply -R -f setup/kargo/`, which creates the Project first. |
 | `setup/kargo/addons.yaml` | ConfigMap with each addon's chart location and the clouds it runs on, read by the PromotionTask. |
 | `setup/kargo/promotiontask.yaml` | The one PromotionTask every Stage runs. |
 | `setup/kargo/stages/` | One Stage per rollout wave, shared by all addons. |

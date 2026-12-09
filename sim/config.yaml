@@ -1,0 +1,13 @@
+# Simulation settings, read by sim/promotiontask.yaml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: simulation
+  namespace: cluster-addons
+data:
+  # How long each cluster's simulated sync takes, in seconds. httpbingo.org allows at most 10.
+  delaySeconds: "10"
+  # Regular expressions. Promotions to matching clusters (and, if set, addons) fail, e.g.
+  # failClusters: "^prd-aws-na-" and failAddons: "^cert-manager$". Empty: nothing fails.
+  failClusters: ""
+  failAddons: ""

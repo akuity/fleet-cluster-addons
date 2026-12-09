@@ -2,7 +2,8 @@
 
 Each example follows one change from Git to the fleet. They assume everything in `setup/` is
 applied: the Argo CD ApplicationSets and AppProject, and the Kargo Project, Warehouses, Stages,
-TargetSet, PromotionTask and `addons` ConfigMap.
+TargetSet, PromotionTask and `addons` ConfigMap. To try them without any clusters, use the
+[Simulation](../sim/README.md).
 
 The fleet, from the inventory repo:
 

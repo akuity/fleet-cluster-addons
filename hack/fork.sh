@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Points the manifests in setup/ at your forks of fleet-cluster-addons and
+# Points the manifests at your forks of fleet-cluster-addons and
 # fleet-cluster-inventory, instead of the upstream akuity repositories.
 #
 # Usage:
@@ -13,7 +13,7 @@
 #                https://gitlab.example.com/platform/fleet-cluster-inventory.git
 #
 # With one argument, both forks keep their repository names under <base-url>.
-# Run it once after forking, then commit the result. It only changes files under setup/.
+# Run it once after forking, then commit the result.
 set -euo pipefail
 
 UPSTREAM_ADDONS=https://github.com/akuity/fleet-cluster-addons.git
@@ -44,9 +44,9 @@ for url in "$addons" "$inventory"; do
 done
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-files=$(grep -rlF -e "$UPSTREAM_ADDONS" -e "$UPSTREAM_INVENTORY" "$root/setup" || true)
+files=$(grep -rlF -e "$UPSTREAM_ADDONS" -e "$UPSTREAM_INVENTORY" "$root/setup" "$root/sim" || true)
 if [[ -z $files ]]; then
-  echo "No upstream URLs left in setup/: nothing to do." >&2
+  echo "No upstream URLs left in the manifests: nothing to do." >&2
   exit 0
 fi
 
