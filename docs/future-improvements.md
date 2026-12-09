@@ -8,9 +8,10 @@ them, the workaround used today, and what would get simpler.
 | [akuity/kargo#7667](https://github.com/akuity/kargo/issues/7667): read a Freight's artifacts without knowing their URLs | The `addons` ConfigMap repeats each addon's chart location | The ConfigMap's chart settings go away |
 | [akuity/kargo#6614](https://github.com/akuity/kargo/issues/6614): select Application sources by name | The PromotionTask must spell each source's `repoURL` (and `chart`) exactly as the Application does | Sources are selected by name; no URLs in the PromotionTask |
 | [argoproj/argo-cd#12159](https://github.com/argoproj/argo-cd/issues/12159): one repository at different revisions in one Application | Per-cluster values live in a second repository | With #6614 as well, the inventory can move back into this repo |
-| Kargo Enterprise: sharded Targets | One central Argo CD manages every cluster | Clusters in one Stage can be managed by different Argo CDs, e.g. one per cluster |
-| Kargo Enterprise: steps before and after a Stage's rollout | Approval is promoting each Stage by hand; notifications come from Kargo events, not the pipeline | A Stage can wait for an approval before its first cluster and notify once after its last |
-| Kargo Enterprise: per-Target verification | A cluster counts as done when its Application has synced; verification runs once per Stage, after the rollout | Each cluster is verified before it counts toward the rollout, so a bad version stops after a few clusters |
+| Sharded Targets | One central Argo CD manages every cluster | Clusters in one Stage can be managed by different Argo CDs, e.g. one per cluster |
+| Steps before and after a Stage's rollout | Approval is promoting each Stage by hand; notifications come from Kargo events, not the pipeline | A Stage can wait for an approval before its first cluster and notify once after its last |
+| Skip a Target's promotion | A cluster without the addon runs the promotion with every step skipped, so Kargo records the addon's Freight as promoted there | Such clusters are skipped, and Kargo shows Freight only on clusters that have the addon |
+| Per-Target verification | A cluster counts as done when its Application has synced; verification runs once per Stage, after the rollout | Each cluster is verified before it counts toward the rollout, so a bad version stops after a few clusters |
 
 ## Why the `addons` ConfigMap exists ([kargo#7667](https://github.com/akuity/kargo/issues/7667))
 
@@ -62,7 +63,7 @@ And the PromotionTask reads the versions from the Freight:
 ```yaml
 steps:
 - uses: argocd-update
-  if: ${{ vars.clouds == "" || target.params.cloud in split(vars.clouds, ",") }}
+  if: ${{ vars.enabled }}
   config:
     apps:
     - name: ${{ target.name }}.${{ vars.addon }}
@@ -114,6 +115,21 @@ promoting each Stage by hand, and notifications can come from Kargo's events (an
 With steps that run before and after a Stage's rollout, each Stage could declare them next to
 its per-cluster steps: an approval and a "starting" message before, a summary after. The
 `prd.*` Stages could require an approval that `tst` and `stg` don't.
+
+## Skipping clusters without the addon
+
+Every Stage is shared by all addons, so it promotes each addon's Freight to every cluster in
+its wave, including clusters that don't have the addon: AWS-only addons on other clouds, and
+optional addons on clusters that haven't opted in. The promote task's `enabled` var skips every
+step on those clusters, but the promotion itself still runs and succeeds.
+
+So Kargo records the Freight as promoted to that cluster, as if the addon were installed. The
+Stage shows, for example, the AWS Load Balancer Controller's version on every GCP cluster, and
+the rollout counts those clusters toward its progress.
+
+With a way to skip a Target's promotion, such as a condition on the Stage's promotion that is
+evaluated per Target, those clusters would get no promotion at all. Kargo would show an addon's
+Freight only on clusters that have it, and the `if`s on each step would go away.
 
 ## Verifying each cluster (per-Target verification)
 
