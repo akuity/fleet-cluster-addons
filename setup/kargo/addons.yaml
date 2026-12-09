@@ -15,6 +15,10 @@
 #   <addon>.clouds   Optional. Comma-separated clouds the addon runs on. On other clusters the
 #                    task does nothing, because the addon's ApplicationSet creates no
 #                    Application there. Omit to run on every cluster.
+#   <addon>.optional "true" if clusters opt in to the addon, with addon.<addon>: "true" in
+#                    their params.yaml in the inventory. The task does nothing on clusters
+#                    that haven't, because the addon's ApplicationSet creates no Application
+#                    there either.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -27,3 +31,7 @@ data:
   aws-load-balancer-controller.repoURL: https://aws.github.io/eks-charts
   aws-load-balancer-controller.chart: aws-load-balancer-controller
   aws-load-balancer-controller.clouds: aws
+
+  external-dns.repoURL: https://kubernetes-sigs.github.io/external-dns
+  external-dns.chart: external-dns
+  external-dns.optional: "true"

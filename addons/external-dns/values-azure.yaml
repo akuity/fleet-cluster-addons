@@ -1,0 +1,17 @@
+# Azure clusters: Azure DNS, through Workload Identity with one managed identity that every
+# cluster federates to. The provider reads azure.json from manifests/azure/.
+provider:
+  name: azure
+serviceAccount:
+  annotations:
+    azure.workload.identity/client-id: 00000000-0000-0000-0000-000000000000   # TODO
+podLabels:
+  azure.workload.identity/use: "true"
+extraVolumes:
+- name: azure-config
+  configMap:
+    name: external-dns-azure
+extraVolumeMounts:
+- name: azure-config
+  mountPath: /etc/kubernetes
+  readOnly: true

@@ -1,0 +1,18 @@
+# Discovers changes to external-dns. Each Freight pairs a version of the upstream chart with a
+# commit of this repo's addons/external-dns.
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Warehouse
+metadata:
+  name: external-dns
+  namespace: cluster-addons
+spec:
+  subscriptions:
+  - chart:
+      repoURL: https://kubernetes-sigs.github.io/external-dns
+      name: external-dns
+      semverConstraint: ^1.0.0
+  - git:
+      repoURL: https://github.com/akuity/fleet-cluster-addons.git
+      branch: main
+      includePaths:
+      - addons/external-dns

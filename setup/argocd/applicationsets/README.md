@@ -11,8 +11,9 @@ Kargo TargetSet reads. `.path.basename` is the cluster's name, and `params.yaml`
 `.region`) are available as parameters.
 
 An addon that runs on only some clusters narrows the glob on the cluster's name, for example
-`clusters/*-aws-*/params.yaml`. The promote task must skip the same clusters: see
-`<addon>.clouds` in `setup/kargo/addons.yaml`.
+`clusters/*-aws-*/params.yaml`. An optional addon instead adds a generator `selector` on the
+cluster's opt-in key, `addon.<addon>: "true"`. Either way, the promote task must skip the same
+clusters: see `<addon>.clouds` and `<addon>.optional` in `setup/kargo/addons.yaml`.
 
 ## Labels and annotation
 
@@ -31,9 +32,9 @@ An addon that runs on only some clusters narrows the glob on the cluster's name,
 | 3 | The inventory repo, `ref: inventory` (`$inventory`) | Always `main`, never pinned: a per-cluster edit reaches only that cluster, on merge |
 
 - **Values files**, later wins: `$values/addons/<addon>/values.yaml`, then
-  `$values/addons/<addon>/values-<env>.yaml` (env from the cluster's name), then
+  `values-<cloud>.yaml` and `values-<env>.yaml` (from the cluster's name), then
   `$inventory/clusters/<cluster>/<addon>/values.yaml`. `ignoreMissingValueFiles` is set because
-  most addons have no file for most environments and clusters.
+  most addons have no file for most clouds, environments and clusters.
 - **Template `targetRevision`s** for sources 1 and 2 are only used when an Application is
   created, e.g. for a new cluster, until its Stage is next promoted. Kargo sets them from then
   on.

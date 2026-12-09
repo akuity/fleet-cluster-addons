@@ -16,6 +16,8 @@ spec:
     sources: {direct: true}
   - origin: {kind: Warehouse, name: cluster-defaults}
     sources: {direct: true}
+  - origin: {kind: Warehouse, name: external-dns}
+    sources: {direct: true}
   targets:
     selectors:
     - matchLabels:

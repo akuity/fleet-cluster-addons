@@ -1,0 +1,76 @@
+# external-dns, an optional addon: only on clusters whose params.yaml has
+# addon.external-dns: "true".
+# Its DNS zones are assigned per cluster in the inventory. See README.md in this folder for what
+# all ApplicationSets share.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: external-dns
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+  - git:
+      repoURL: https://github.com/akuity/fleet-cluster-inventory.git
+      revision: main
+      files:
+      - path: clusters/*/params.yaml
+    # Only clusters that opt in. Must agree with external-dns.optional in setup/kargo/addons.yaml.
+    selector:
+      matchLabels:
+        addon.external-dns: "true"
+  syncPolicy:
+    preserveResourcesOnDeletion: true
+  ignoreApplicationDifferences:
+  - jqPathExpressions:
+    - .spec.sources[] | select(.chart == "external-dns").targetRevision
+    - .spec.sources[] | select(.ref == "values").targetRevision
+  template:
+    metadata:
+      name: '{{ .path.basename }}.external-dns'
+      labels:
+        addon: external-dns
+        env: '{{ index (splitList "-" .path.basename) 0 }}'
+        cloud: '{{ index (splitList "-" .path.basename) 1 }}'
+        geo: '{{ index (splitList "-" .path.basename) 2 }}'
+        country: '{{ index (splitList "-" .path.basename) 3 }}'
+        city: '{{ index (splitList "-" .path.basename) 4 }}'
+      annotations:
+        kargo.akuity.io/authorized-stage: 'cluster-addons:{{ if hasPrefix "prd-" .path.basename }}prd.{{ index (splitList "-" .path.basename) 2 }}{{ else }}{{ index (splitList "-" .path.basename) 0 }}{{ end }}'
+    spec:
+      project: cluster-addons
+      sources:
+      - repoURL: https://kubernetes-sigs.github.io/external-dns
+        chart: external-dns
+        targetRevision: 1.24.0
+        helm:
+          releaseName: external-dns
+          ignoreMissingValueFiles: true
+          valueFiles:
+          - $values/addons/external-dns/values.yaml
+          - $values/addons/external-dns/values-{{ index (splitList "-" .path.basename) 1 }}.yaml
+          - $values/addons/external-dns/values-{{ index (splitList "-" .path.basename) 0 }}.yaml
+          - $inventory/clusters/{{ .path.basename }}/external-dns/values.yaml   # domainFilters
+          valuesObject:
+            txtOwnerId: '{{ .path.basename }}'
+      # Also deploys manifests/<cloud>/, if the cloud has any (only Azure does).
+      - repoURL: https://github.com/akuity/fleet-cluster-addons.git
+        ref: values
+        path: addons/external-dns/manifests
+        directory:
+          recurse: true
+          include: '{{ index (splitList "-" .path.basename) 1 }}/*'
+        targetRevision: main
+      - repoURL: https://github.com/akuity/fleet-cluster-inventory.git
+        ref: inventory
+        targetRevision: main
+      destination:
+        name: '{{ .path.basename }}'
+        namespace: external-dns
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+        - CreateNamespace=true

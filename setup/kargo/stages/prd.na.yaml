@@ -16,6 +16,8 @@ spec:
     sources: {stages: [prd.eu]}
   - origin: {kind: Warehouse, name: cluster-defaults}
     sources: {stages: [prd.eu]}
+  - origin: {kind: Warehouse, name: external-dns}
+    sources: {stages: [prd.eu]}
   targets:
     selectors:
     - matchLabels:

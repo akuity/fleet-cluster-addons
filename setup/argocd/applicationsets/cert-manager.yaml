@@ -45,6 +45,7 @@ spec:
           ignoreMissingValueFiles: true
           valueFiles:
           - $values/addons/cert-manager/values.yaml
+          - $values/addons/cert-manager/values-{{ index (splitList "-" .path.basename) 1 }}.yaml
           - $values/addons/cert-manager/values-{{ index (splitList "-" .path.basename) 0 }}.yaml
           - $inventory/clusters/{{ .path.basename }}/cert-manager/values.yaml
       # Also deploys the ClusterIssuers for the cluster's cloud.

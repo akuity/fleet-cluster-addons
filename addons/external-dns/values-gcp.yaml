@@ -1,0 +1,5 @@
+# GCP clusters: Cloud DNS, through Workload Identity.
+provider:
+  name: google
+extraArgs:
+- --google-project=my-dns-project   # TODO: your Cloud DNS project

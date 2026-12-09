@@ -1,0 +1,14 @@
+# The Azure provider's config file. With Workload Identity it holds no credentials, so it's a
+# ConfigMap rather than a Secret.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: external-dns-azure
+data:
+  azure.json: |
+    {
+      "tenantId": "00000000-0000-0000-0000-000000000000",
+      "subscriptionId": "00000000-0000-0000-0000-000000000000",
+      "resourceGroup": "my-dns-zones",
+      "useWorkloadIdentityExtension": true
+    }

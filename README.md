@@ -53,7 +53,7 @@ The manifests in `setup/` point at the upstream repositories,
 │   ├── README.md                 # what each example addon demonstrates
 │   └── <addon>/
 │       ├── values.yaml           # organization-wide values for the addon, used on every cluster
-│       ├── values-<env>.yaml     # optional: group values for one environment (e.g. values-prd.yaml)
+│       ├── values-<group>.yaml   # optional: group values for one cloud or env (values-aws.yaml, values-prd.yaml)
 │       ├── <manifests>/          # optional: extra manifests deployed with an upstream chart
 │       └── common/, <cloud>/     # instead of an upstream chart: plain YAML kept in this repo
 ├── docs/                         # design notes and guides
@@ -99,11 +99,11 @@ is optional.
    preferences for the addon, the same on every cluster: whether CRDs are installed, baseline
    resource requests, and so on.
 2. **Group values**: values for a group of clusters, chosen from a segment of the cluster's
-   name. The examples group by environment: `addons/<addon>/values-<env>.yaml` in this repo,
-   e.g. replica counts and PodDisruptionBudgets in `values-prd.yaml`.
+   name: `addons/<addon>/values-<cloud>.yaml`, then `values-<env>.yaml`, in this repo. E.g.
+   the DNS provider in `values-aws.yaml`, replica counts in `values-prd.yaml`.
 3. **Per-cluster values**: `clusters/<cluster>/<addon>/values.yaml` in the inventory repo.
-   Exceptions for one cluster, such as more memory on an unusually large cluster. Most clusters
-   have none for most addons.
+   Data assigned to a cluster, such as the DNS zones it may manage, or an exception, such as
+   more memory on an unusually large cluster.
 
 Layers 1 and 2 are **promoted through the rollout waves**: a change to `values-prd.yaml` passes
 through `tst` and `stg` without effect, then reaches production one wave at a time. Layer 3 is
@@ -224,6 +224,17 @@ clusters. Two things select those clusters, and they must agree:
   clusters to skip; otherwise their promotions would fail looking for an Application that
   doesn't exist.
 
+An **optional** addon, such as external-dns, runs only on clusters that opt in, with
+`addon.<addon>: "true"` in their `params.yaml`. That key is the one source of truth, read by
+both:
+
+- **Argo CD**: the ApplicationSet's generator `selector` matches `addon.<addon>: "true"`.
+- **Kargo**: the TargetSet turns the cluster's `addon.*` keys into its `addons` param, and
+  `<addon>.optional: "true"` in the `addons` ConfigMap tells the PromotionTask to skip clusters
+  whose `addons` don't include it.
+
+Opting a cluster in or out is a change to the inventory only.
+
 ### Adding an addon to the waves
 
 1. For an upstream chart, add it to the `addons` ConfigMap, spelled as its Application spells
@@ -246,6 +257,7 @@ repo. Each Target is named after its cluster, and carries the following labels a
 | `country` | name segment 4 | yes | yes |
 | `city` | name segment 5 | yes | yes |
 | `region` | `params.yaml` | no | yes |
+| `addons` | `params.yaml`'s `addon.<name>: "true"` keys, as a list | no | yes |
 
 - **Labels** are for *selecting* clusters, e.g. a Stage that targets `env: stg, geo: eu`.
 - **Params** are for *using* cluster attributes during a promotion.

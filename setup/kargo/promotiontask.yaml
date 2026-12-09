@@ -21,13 +21,19 @@ spec:
     value: ${{ configMap("addons")[vars.addon + ".chart"] }}
   - name: clouds
     value: ${{ configMap("addons")[vars.addon + ".clouds"] }}
+  - name: optional
+    value: ${{ configMap("addons")[vars.addon + ".optional"] }}
   - name: valuesRepoURL
     value: https://github.com/akuity/fleet-cluster-addons.git
   steps:
   # An addon with an upstream chart: pin the chart version and this repo's commit.
   - uses: argocd-update
-    # Skip clusters the addon doesn't run on: they have no Application to update.
-    if: ${{ vars.chart != "" && (vars.clouds == "" || target.params.cloud in split(vars.clouds, ",")) }}
+    # Skip clusters the addon doesn't run on (another cloud, or not opted in): they have no
+    # Application to update.
+    if: >-
+      ${{ vars.chart != ""
+        && (vars.clouds == "" || target.params.cloud in split(vars.clouds, ","))
+        && (vars.optional != "true" || vars.addon in target.params.addons) }}
     config:
       apps:
       # The ApplicationSets name each Application <cluster>.<addon>.
@@ -49,7 +55,10 @@ spec:
           updateTargetRevision: true
   # An addon kept entirely in this repo (no chart in addons.yaml): pin this repo's commit only.
   - uses: argocd-update
-    if: ${{ vars.chart == "" && (vars.clouds == "" || target.params.cloud in split(vars.clouds, ",")) }}
+    if: >-
+      ${{ vars.chart == ""
+        && (vars.clouds == "" || target.params.cloud in split(vars.clouds, ","))
+        && (vars.optional != "true" || vars.addon in target.params.addons) }}
     config:
       apps:
       - name: ${{ target.name }}.${{ vars.addon }}

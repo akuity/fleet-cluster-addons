@@ -1,0 +1,21 @@
+# Organization-wide values for the upstream external-dns chart, applied to every cluster.
+#
+# A change here is promoted through the rollout waves like a chart upgrade: the external-dns
+# Warehouse watches this folder.
+
+# Create and update records, never delete them: a mistake on one cluster can't remove the
+# fleet's DNS.
+policy: upsert-only
+
+# Records are owned through TXT records, with the cluster's name as owner (set by the
+# ApplicationSet), so clusters sharing a zone don't overwrite each other's records.
+registry: txt
+
+sources:
+- service
+- ingress
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 64Mi

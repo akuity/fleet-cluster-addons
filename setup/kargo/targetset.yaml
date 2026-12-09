@@ -40,3 +40,6 @@ spec:
         country: '${{split(split(resource.path, "/")[1], "-")[3]}}'
         city: '${{split(split(resource.path, "/")[1], "-")[4]}}'
         region: '${{resource.region}}'
+        # The optional addons the cluster opts in to, from its addon.<name>: "true" keys, e.g.
+        # [external-dns]. No key is named literally, so files without any still work.
+        addons: '${{ map(filter(keys(resource), hasPrefix(#, "addon.") && resource[#] == "true"), trimPrefix(#, "addon.")) }}'

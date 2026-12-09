@@ -1,0 +1,7 @@
+# AWS clusters: Route 53. Credentials come from an EKS Pod Identity association for the
+# external-dns ServiceAccount, created outside this repo.
+provider:
+  name: aws
+env:
+- name: AWS_DEFAULT_REGION
+  value: us-east-1   # Route 53 is global

@@ -16,6 +16,8 @@ spec:
     sources: {stages: [stg]}
   - origin: {kind: Warehouse, name: cluster-defaults}
     sources: {stages: [stg]}
+  - origin: {kind: Warehouse, name: external-dns}
+    sources: {stages: [stg]}
   targets:
     selectors:
     - matchLabels:

@@ -12,6 +12,7 @@ spec:
   sourceRepos:
   - quay.io/jetstack/charts                                 # cert-manager
   - https://aws.github.io/eks-charts                        # aws-load-balancer-controller
+  - https://kubernetes-sigs.github.io/external-dns          # external-dns
   - https://github.com/akuity/fleet-cluster-addons.git      # shared values
   - https://github.com/akuity/fleet-cluster-inventory.git   # per-cluster values
   # Every fleet cluster. Addons install into their own namespaces, and some into system
