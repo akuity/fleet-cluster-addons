@@ -2,7 +2,7 @@
 #
 # Each Application has three sources:
 #   1. the upstream chart                 - version pinned by Kargo
-#   2. shared values (this repo)          - commit pinned by Kargo
+#   2. shared values and the cloud's ClusterIssuers (this repo) - commit pinned by Kargo
 #   3. per-cluster values (inventory)     - always main, never pinned
 # See docs/why-two-repos.md for why per-cluster values come from a separate repo.
 apiVersion: argoproj.io/v1alpha1
@@ -68,9 +68,10 @@ spec:
           valueFiles:
           - $values/addons/cert-manager/values.yaml
           - $inventory/clusters/{{ .path.basename }}/cert-manager/values.yaml
-      # 2. Shared values.
+      # 2. Shared values, and the ClusterIssuers for the cluster's cloud.
       - repoURL: https://github.com/akuity/fleet-cluster-addons.git
         ref: values
+        path: addons/cert-manager/issuers/{{ index (splitList "." .path.basename) 1 }}
         # Only used when the Application is created. Kargo pins it to a commit from then on.
         targetRevision: main
       # 3. Per-cluster values. Always main: an edit reaches only this cluster, on merge.
@@ -87,6 +88,4 @@ spec:
           selfHeal: true
         syncOptions:
         - CreateNamespace=true
-        # Server-side apply keeps the large CRDs (up to ~150 KB) out of the 256 KB
-        # last-applied-configuration annotation that client-side apply writes.
         - ServerSideApply=true

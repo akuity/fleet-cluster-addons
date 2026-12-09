@@ -1,0 +1,27 @@
+# A Let's Encrypt ClusterIssuer that proves domain ownership with DNS-01 records in
+# Google Cloud DNS. Deployed only to GCP clusters: the cert-manager ApplicationSet picks
+# addons/cert-manager/issuers/<cloud>/ from the cluster's name.
+#
+# cert-manager authenticates with the cluster's workload identity (ambient credentials), so no
+# secret is stored here. Bind that identity to the cert-manager ServiceAccount when you
+# create the cluster, or with per-cluster values in the inventory.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt
+  annotations:
+    # After the chart (wave 0) is healthy: the ClusterIssuer is rejected until cert-manager's
+    # webhook is running.
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    # TODO: your team's contact address for expiry and account notices
+    email: platform@example.com
+    privateKeySecretRef:
+      name: letsencrypt-account-key
+    solvers:
+    - dns01:
+        cloudDNS:
+          # TODO: the project that hosts your DNS zones
+          project: my-dns-project

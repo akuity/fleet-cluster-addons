@@ -48,10 +48,11 @@ The manifests in `setup/` point at the upstream repositories,
 ```
 .
 ├── addons/
+│   ├── README.md                 # what each example addon demonstrates
 │   └── <addon>/
-│       └── values.yaml           # organization-wide values for the addon, used on every cluster
-├── docs/
-│   └── why-two-repos.md
+│       ├── values.yaml           # organization-wide values for the addon, used on every cluster
+│       └── <manifests>/          # optional: extra manifests deployed with the chart
+├── docs/                         # design notes and guides
 ├── hack/
 │   └── fork.sh                   # points setup/ at your forks
 └── setup/
@@ -60,18 +61,25 @@ The manifests in `setup/` point at the upstream repositories,
     │   └── applicationsets/
     │       └── <addon>.yaml      # one ApplicationSet per addon: an Application per cluster
     └── kargo/
+        ├── addon-charts.yaml     # ConfigMap: each addon's chart location
         ├── project.yaml          # the cluster-addons Kargo Project
+        ├── promotiontask.yaml    # how to promote any addon's Freight to one cluster
         ├── targetset.yaml        # turns the inventory into Kargo Targets
+        ├── stages/
+        │   └── <stage>.yaml      # one Stage per rollout wave
         └── warehouses/
             └── <addon>.yaml      # one Warehouse per addon, named after the addon
 ```
 
 | Path | Purpose |
 |---|---|
-| `addons/<addon>/` | Everything this repo owns for an addon that applies fleet-wide. |
+| `addons/<addon>/` | Everything this repo owns for an addon that applies fleet-wide. [`addons/README.md`](addons/README.md) explains what each example addon demonstrates. |
 | `setup/argocd/` | Argo CD resources. Apply `appproject.yaml` before the ApplicationSets. |
 | `setup/argocd/applicationsets/` | One ApplicationSet per addon, generating one Application per cluster in the inventory, named `<cluster>.<addon>`. |
 | `setup/kargo/` | Kargo resources for the `cluster-addons` project. Apply `project.yaml` first, because it creates the namespace the others live in. |
+| `setup/kargo/addon-charts.yaml` | ConfigMap with each addon's chart location, read by the PromotionTask. |
+| `setup/kargo/promotiontask.yaml` | The one PromotionTask every Stage runs. |
+| `setup/kargo/stages/` | One Stage per rollout wave, shared by all addons. |
 | `setup/kargo/warehouses/` | One Warehouse per addon. |
 
 `<addon>` is the same name everywhere: the `addons/` folder, the per-cluster folder in the
@@ -98,6 +106,19 @@ Rules:
   copy in a values file would only go stale.
 - If a new addon version needs a new per-cluster value, merge the value to the inventory
   *before* that version is promoted.
+
+## Ordering within an addon
+
+When parts of an addon must be applied in order, keep them in the addon's one Application and
+order them with Argo CD sync waves (`argocd.argoproj.io/sync-wave`). Argo CD applies a wave
+only once the previous one is healthy.
+
+Example: cert-manager's ClusterIssuers (`addons/cert-manager/issuers/<cloud>/`) are in sync
+wave 1, so they are applied only after the chart (wave 0) is healthy. Until cert-manager's
+webhook is running, a ClusterIssuer would be rejected. Each cluster gets its own cloud's
+issuers: the ApplicationSet picks the folder from the cluster's name. Because they are part of
+the same Application and the same Freight, the chart and its issuers are always promoted
+together.
 
 ## Addon Warehouses
 
@@ -134,12 +155,49 @@ inventory is a separate repository. See [Why two repositories](docs/why-two-repo
 Each addon Application therefore has these sources:
 
 - **The upstream chart**, pinned by Kargo to the promoted version.
-- **One `$values` source of this repo**, pinned by Kargo to the promoted commit.
+- **One `$values` source of this repo**, pinned by Kargo to the promoted commit. If the addon
+  also has manifests in this repo, give the same source a `path` as well as `ref`: it then
+  deploys those manifests and still provides `$values`.
 - **One `$inventory` source of the inventory repo**, always at `main` and never pinned.
 
 For a chart or manifests kept in this repo, use a single source of this repo, with shared
 values files given as repo-root paths (`/addons/<addon>/values.yaml`). Argo CD reads a leading
 `/` as the root of the repository.
+
+## Rollout waves
+
+Every addon is rolled out through the same Stages, in this order:
+
+```
+tst → stg → prd.latam → prd.apac → prd.eu → prd.na → prd.gov
+```
+
+| Stage | Clusters (Target selector) | At once | Failures tolerated |
+|---|---|---|---|
+| `tst` | `env: tst` | 25% | 10% |
+| `stg` | `env: stg` | 25% | 5% |
+| `prd.<geo>` | `env: prd`, `geo: <geo>` | 10% | none |
+
+- Production goes one geo at a time, smallest commercial geo first, government last.
+- Each addon's Freight moves through the waves on its own: a cert-manager upgrade doesn't wait
+  for, or carry, an external-dns change.
+- A Stage may update only the Applications that name it in their
+  `kargo.akuity.io/authorized-stage` annotation. The ApplicationSets derive that from the
+  cluster's name: `tst` or `stg` for those environments, and `prd.<geo>` in production. Stage
+  names and that annotation must change together.
+
+### How a promotion works
+
+Every Stage runs the same PromotionTask, `promote`, for each of its clusters. The task works
+out the addon from the Freight's Warehouse (they share the addon's name), looks up the addon's
+chart in the `addon-charts` ConfigMap, and pins that cluster's `<cluster>.<addon>` Application
+to the Freight's chart version and shared-values commit.
+
+### Adding an addon to the waves
+
+1. Add the addon's chart to the `addon-charts` ConfigMap, spelled as its Application spells
+   it: `<addon>.repoURL` (registry, without `oci://`) and `<addon>.chart`.
+2. Add the addon's Warehouse to `requestedFreight` in every Stage.
 
 ## Kargo Targets
 

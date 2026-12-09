@@ -1,0 +1,40 @@
+# Promotes any addon's Freight to one Target (cluster). Every Stage runs this one task; the
+# Freight's Warehouse says which addon it is, so adding an addon needs no new task.
+#
+# It pins the cluster's <cluster>.<addon> Application to the Freight's chart version and
+# shared-values commit. The Application's per-cluster values source is not listed, so Kargo
+# neither pins it nor checks its revision.
+apiVersion: kargo.akuity.io/v1alpha1
+kind: PromotionTask
+metadata:
+  name: promote
+  namespace: cluster-addons
+spec:
+  vars:
+  # The addon being promoted is the Warehouse the Freight came from.
+  - name: addon
+    value: ${{ ctx.targetFreight.origin.name }}
+  # Where the addon's chart lives, spelled as the Argo CD Application spells it
+  # (see addon-charts.yaml).
+  - name: chartRepoURL
+    value: ${{ configMap("addon-charts")[vars.addon + ".repoURL"] }}
+  - name: chart
+    value: ${{ configMap("addon-charts")[vars.addon + ".chart"] }}
+  - name: valuesRepoURL
+    value: https://github.com/akuity/fleet-cluster-addons.git
+  steps:
+  - uses: argocd-update
+    config:
+      apps:
+      # The ApplicationSets name each Application <cluster>.<addon>.
+      - name: ${{ target.name }}.${{ vars.addon }}
+        sources:
+        # The upstream chart. The Warehouse subscribes to it as oci://<repoURL>/<chart>.
+        - repoURL: ${{ vars.chartRepoURL }}
+          chart: ${{ vars.chart }}
+          desiredRevision: ${{ chartFrom("oci://" + vars.chartRepoURL + "/" + vars.chart, warehouse(vars.addon)).Version }}
+          updateTargetRevision: true
+        # The shared values in this repo.
+        - repoURL: ${{ vars.valuesRepoURL }}
+          desiredRevision: ${{ commitFrom(vars.valuesRepoURL, warehouse(vars.addon)).ID }}
+          updateTargetRevision: true

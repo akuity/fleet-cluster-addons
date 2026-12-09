@@ -1,0 +1,11 @@
+# Each addon's chart, as its Argo CD Application spells it: an OCI registry without the
+# oci:// prefix (<addon>.repoURL) and the chart name (<addon>.chart). Read by the promote
+# PromotionTask (promotiontask.yaml). Must agree with the addon's Warehouse and ApplicationSet.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: addon-charts
+  namespace: cluster-addons
+data:
+  cert-manager.repoURL: quay.io/jetstack/charts
+  cert-manager.chart: cert-manager

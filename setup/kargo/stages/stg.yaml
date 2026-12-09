@@ -1,0 +1,27 @@
+# Second wave: every staging cluster, once Freight is verified in tst.
+#
+# Argo CD Applications name this Stage in their kargo.akuity.io/authorized-stage annotation
+# (see setup/argocd/applicationsets/), which is what lets it update them.
+apiVersion: kargo.akuity.io/v1alpha1
+kind: Stage
+metadata:
+  name: stg
+  namespace: cluster-addons
+spec:
+  # One entry per addon Warehouse. Each addon's Freight is promoted independently.
+  requestedFreight:
+  - origin: {kind: Warehouse, name: cert-manager}
+    sources: {stages: [tst]}
+  targets:
+    selectors:
+    - matchLabels:
+        env: stg
+    updateStrategy:
+      maxConcurrent: "25%"
+      maxFailures: "5%"
+  promotionTemplate:
+    spec:
+      steps:
+      # One task for every addon: it works out the addon from the Freight.
+      - task:
+          name: promote

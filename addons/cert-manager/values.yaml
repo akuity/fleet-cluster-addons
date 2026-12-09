@@ -1,5 +1,6 @@
 # Organization-wide values for the upstream cert-manager chart, applied to every cluster.
-# Per-cluster overrides, where needed, go in inventory/clusters/<cluster>/cert-manager/values.yaml.
+# Per-cluster overrides, where needed, go in clusters/<cluster>/cert-manager/values.yaml in the
+# fleet-cluster-inventory repo.
 #
 # A change here is promoted through the rollout waves like a chart upgrade: the cert-manager
 # Warehouse watches this file.
