@@ -31,7 +31,7 @@ Each repository holds one kind of change, so each can follow the rules that fit 
 |---|---|
 | Your organization's settings for each addon, the same on every cluster | `addons/cert-manager/values.yaml`: CRDs enabled, 2 replicas, PodDisruptionBudgets |
 | The Kargo pipeline: Project, TargetSet, Warehouses, Stages (rollout waves) | `setup/kargo/` |
-| The Argo CD ApplicationSets that create one Application per cluster and addon | Not yet in this example |
+| The Argo CD ApplicationSets that create one Application per cluster and addon | `setup/argocd/` |
 
 **How changes reach clusters:** only through Kargo. Each addon's Warehouse watches two things:
 its upstream release (such as a new cert-manager chart) and this repo's shared settings for
@@ -77,11 +77,11 @@ spec:
       - $addons/addons/cert-manager/values.yaml
       - $inventory/clusters/prd.aws.na.us-virginia.003/cert-manager/values.yaml
   # 2. Shared values. Pinned by Kargo to the promoted commit of this repo.
-  - repoURL: https://github.com/my-org/fleet-cluster-addons.git
+  - repoURL: https://github.com/akuity/fleet-cluster-addons.git
     ref: addons
     targetRevision: 3f9c2a1
   # 3. Per-cluster values. Never pinned: a merge affects only this cluster.
-  - repoURL: https://github.com/my-org/fleet-cluster-inventory.git
+  - repoURL: https://github.com/akuity/fleet-cluster-inventory.git
     ref: inventory
     targetRevision: main
 ```
@@ -98,8 +98,8 @@ The promotion step updates sources 1 and 2 only:
         chart: cert-manager
         desiredRevision: ${{ chartFrom("oci://quay.io/jetstack/charts/cert-manager").Version }}
         updateTargetRevision: true
-      - repoURL: https://github.com/my-org/fleet-cluster-addons.git
-        desiredRevision: ${{ commitFrom("https://github.com/my-org/fleet-cluster-addons.git").ID }}
+      - repoURL: https://github.com/akuity/fleet-cluster-addons.git
+        desiredRevision: ${{ commitFrom("https://github.com/akuity/fleet-cluster-addons.git").ID }}
         updateTargetRevision: true
 ```
 
@@ -201,11 +201,11 @@ spec:
       - $addons/addons/cert-manager/values.yaml
       - $inventory/inventory/clusters/prd.aws.na.us-virginia.003/cert-manager/values.yaml
   - name: shared-values
-    repoURL: https://github.com/my-org/fleet-cluster-addons.git
+    repoURL: https://github.com/akuity/fleet-cluster-addons.git
     ref: addons
     targetRevision: 3f9c2a1      # pinned by Kargo
   - name: cluster-values
-    repoURL: https://github.com/my-org/fleet-cluster-addons.git   # same repo...
+    repoURL: https://github.com/akuity/fleet-cluster-addons.git   # same repo...
     ref: inventory
     targetRevision: main         # ...at a different revision (needs argo-cd#12159)
 ```
@@ -222,7 +222,7 @@ The promotion step picks sources by name (needs kargo#6614):
         desiredRevision: ${{ chartFrom("oci://quay.io/jetstack/charts/cert-manager").Version }}
         updateTargetRevision: true
       - name: shared-values
-        desiredRevision: ${{ commitFrom("https://github.com/my-org/fleet-cluster-addons.git").ID }}
+        desiredRevision: ${{ commitFrom("https://github.com/akuity/fleet-cluster-addons.git").ID }}
         updateTargetRevision: true
       # cluster-values is not listed: Kargo neither pins it nor checks its revision.
 ```

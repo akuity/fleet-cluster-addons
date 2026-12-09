@@ -1,0 +1,24 @@
+# The Argo CD project for every cluster addon Application. Apply this before the
+# ApplicationSets in applicationsets/.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: cluster-addons
+  namespace: argocd
+spec:
+  description: Cluster addons, one Application per cluster and addon
+  # Upstream charts, plus the two Git repos values are read from. Add each new addon's chart
+  # registry or repo here.
+  sourceRepos:
+  - quay.io/jetstack/charts                                 # cert-manager
+  - https://github.com/akuity/fleet-cluster-addons.git      # shared values
+  - https://github.com/akuity/fleet-cluster-inventory.git   # per-cluster values
+  # Every fleet cluster. Addons install into their own namespaces, and some into system
+  # namespaces such as kube-system.
+  destinations:
+  - name: '*'
+    namespace: '*'
+  # Addons are cluster infrastructure: CRDs, webhooks, ClusterRoles and the like.
+  clusterResourceWhitelist:
+  - group: '*'
+    kind: '*'

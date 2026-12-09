@@ -19,8 +19,7 @@ spec:
       # (e.g. v1.22.0-alpha.0). A new major version is a deliberate change: raise the constraint.
       semverConstraint: ^1.0.0
   - git:
-      # TODO: replace with the URL of your fork of this repo
-      repoURL: https://github.com/my-org/fleet-cluster-addons.git
+      repoURL: https://github.com/akuity/fleet-cluster-addons.git
       branch: main
       # Only commits that change cert-manager's shared values produce new Freight, so a values
       # change rolls out through the waves instead of reaching every cluster at once.

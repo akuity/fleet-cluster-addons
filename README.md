@@ -18,14 +18,30 @@ changes need different handling:
 | **`fleet-cluster-addons`** (this repo) | Shared addon settings and the Kargo pipeline | Promoted by Kargo, one rollout wave at a time |
 | **`fleet-cluster-inventory`** | The list of clusters and their per-cluster settings | Applied on merge, to the one cluster affected |
 
-The inventory is the companion **`fleet-cluster-inventory`** repository, published alongside
-this one. Fork both. The manifests in `setup/` refer to the inventory as
-`https://github.com/my-org/fleet-cluster-inventory.git`, marked with a `TODO`: replace it with
-your fork's URL. The inventory's README documents its conventions: cluster naming,
-`params.yaml`, per-cluster values and adding a cluster.
+The inventory is the companion
+[`fleet-cluster-inventory`](https://github.com/akuity/fleet-cluster-inventory) repository. Its
+README documents its conventions: cluster naming, `params.yaml`, per-cluster values and adding a
+cluster.
 
 [Why two repositories](docs/why-two-repos.md) explains the reasons, the consequences, and
 what a single-repository layout could look like once two upstream features exist.
+
+## Forking
+
+The manifests in `setup/` point at the upstream repositories,
+`https://github.com/akuity/fleet-cluster-addons.git` and
+`https://github.com/akuity/fleet-cluster-inventory.git`. To run this in your own organization:
+
+1. Fork both repositories.
+2. Point `setup/` at your forks, and commit the result:
+
+   ```sh
+   hack/fork.sh https://github.com/<your-org>
+   ```
+
+   If your forks have other names or live elsewhere, give both full URLs instead:
+   `hack/fork.sh <addons-repo-url> <inventory-repo-url>`. URLs must be HTTPS.
+3. If your forks are private, give both Argo CD and Kargo read access to both repositories.
 
 ## Repository layout
 
@@ -36,7 +52,13 @@ what a single-repository layout could look like once two upstream features exist
 │       └── values.yaml           # organization-wide values for the addon, used on every cluster
 ├── docs/
 │   └── why-two-repos.md
+├── hack/
+│   └── fork.sh                   # points setup/ at your forks
 └── setup/
+    ├── argocd/
+    │   ├── appproject.yaml       # the cluster-addons Argo CD project
+    │   └── applicationsets/
+    │       └── <addon>.yaml      # one ApplicationSet per addon: an Application per cluster
     └── kargo/
         ├── project.yaml          # the cluster-addons Kargo Project
         ├── targetset.yaml        # turns the inventory into Kargo Targets
@@ -47,11 +69,13 @@ what a single-repository layout could look like once two upstream features exist
 | Path | Purpose |
 |---|---|
 | `addons/<addon>/` | Everything this repo owns for an addon that applies fleet-wide. |
+| `setup/argocd/` | Argo CD resources. Apply `appproject.yaml` before the ApplicationSets. |
+| `setup/argocd/applicationsets/` | One ApplicationSet per addon, generating one Application per cluster in the inventory, named `<cluster>.<addon>`. |
 | `setup/kargo/` | Kargo resources for the `cluster-addons` project. Apply `project.yaml` first, because it creates the namespace the others live in. |
 | `setup/kargo/warehouses/` | One Warehouse per addon. |
 
 `<addon>` is the same name everywhere: the `addons/` folder, the per-cluster folder in the
-inventory and the Warehouse (e.g. `cert-manager`).
+inventory, the ApplicationSet and the Warehouse (e.g. `cert-manager`).
 
 ## Addon values
 

@@ -18,8 +18,7 @@ spec:
   generator:
     git:
       # The inventory is its own repo, not this one (see docs/why-two-repos.md).
-      # TODO: replace with the URL of your inventory repo
-      repoURL: https://github.com/my-org/fleet-cluster-inventory.git
+      repoURL: https://github.com/akuity/fleet-cluster-inventory.git
       ref: main
       files:
       - path: clusters/*/params.yaml
