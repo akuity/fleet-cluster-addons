@@ -8,6 +8,8 @@ This repository is prescriptive: it shows one recommended way to structure a fle
 and adapt it to your own clusters and addons, but keep the conventions below. The tooling
 depends on them.
 
+To see it in action, start with the [Walkthrough](docs/walkthrough.md).
+
 ## Two repositories
 
 The fleet is managed from two Git repositories, because fleet-wide changes and single-cluster
@@ -53,7 +55,7 @@ The manifests in `setup/` point at the upstream repositories,
 │       ├── values.yaml           # organization-wide values for the addon, used on every cluster
 │       ├── values-<env>.yaml     # optional: group values for one environment (e.g. values-prd.yaml)
 │       ├── <manifests>/          # optional: extra manifests deployed with an upstream chart
-│       └── Chart.yaml, templates/  # instead of an upstream chart: a chart kept in this repo
+│       └── common/, <cloud>/     # instead of an upstream chart: plain YAML kept in this repo
 ├── docs/                         # design notes and guides
 ├── hack/
 │   └── fork.sh                   # points setup/ at your forks
@@ -171,9 +173,8 @@ Each addon Application therefore has these sources:
   deploys those manifests and still provides `$values`.
 - **One `$inventory` source of the inventory repo**, always at `main` and never pinned.
 
-For a chart kept in this repo, such as `cluster-defaults`, use a single source of this repo
-with `path: addons/<addon>`: it deploys the chart and holds its values. Helm uses `values.yaml`
-next to `Chart.yaml` automatically, and `values-<env>.yaml` is given relative to the chart.
+For plain YAML kept in this repo, such as `cluster-defaults`, use a single source of this repo
+with `path: addons/<addon>`. It has no values, so it needs no `$values` or `$inventory`.
 
 ## Rollout waves
 

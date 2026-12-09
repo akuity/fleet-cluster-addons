@@ -1,20 +1,11 @@
 # Organization-wide values for the upstream cert-manager chart, applied to every cluster.
-# Layered under values-<env>.yaml (by the cluster's env) and the cluster's own values in the
-# fleet-cluster-inventory repo (clusters/<cluster>/cert-manager/values.yaml).
 #
 # A change here is promoted through the rollout waves like a chart upgrade: the cert-manager
 # Warehouse watches this folder.
 
-# Install and upgrade the CRDs with the chart, and keep them if the release is ever deleted
-# (deleting them would delete every Certificate and Issuer in the cluster).
+# Install and upgrade the CRDs with the chart.
 crds:
   enabled: true
-  keep: true
-
-# From cluster-defaults. On a new cluster, cert-manager's pods are rejected until
-# cluster-defaults has created the class, and start once it has.
-global:
-  priorityClassName: platform-critical
 
 # Requests so the scheduler reserves room for cert-manager everywhere. The chart sets none.
 resources:

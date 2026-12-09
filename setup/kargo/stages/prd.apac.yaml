@@ -14,6 +14,8 @@ spec:
     sources: {stages: [prd.latam]}
   - origin: {kind: Warehouse, name: aws-load-balancer-controller}
     sources: {stages: [prd.latam]}
+  - origin: {kind: Warehouse, name: cluster-defaults}
+    sources: {stages: [prd.latam]}
   targets:
     selectors:
     - matchLabels:

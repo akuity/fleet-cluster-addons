@@ -9,6 +9,8 @@ them, the workaround used today, and what would get simpler.
 | [akuity/kargo#6614](https://github.com/akuity/kargo/issues/6614): select Application sources by name | The PromotionTask must spell each source's `repoURL` (and `chart`) exactly as the Application does | Sources are selected by name; no URLs in the PromotionTask |
 | [argoproj/argo-cd#12159](https://github.com/argoproj/argo-cd/issues/12159): one repository at different revisions in one Application | Per-cluster values live in a second repository | With #6614 as well, the inventory can move back into this repo |
 | Kargo Enterprise: sharded Targets | One central Argo CD manages every cluster | Clusters in one Stage can be managed by different Argo CDs, e.g. one per cluster |
+| Kargo Enterprise: steps before and after a Stage's rollout | Approval is promoting each Stage by hand; notifications come from Kargo events, not the pipeline | A Stage can wait for an approval before its first cluster and notify once after its last |
+| Kargo Enterprise: per-Target verification | A cluster counts as done when its Application has synced; verification runs once per Stage, after the rollout | Each cluster is verified before it counts toward the rollout, so a bad version stops after a few clusters |
 
 ## Why the `addons` ConfigMap exists ([kargo#7667](https://github.com/akuity/kargo/issues/7667))
 
@@ -93,6 +95,40 @@ talks to one Argo CD. Every cluster in a Stage must therefore be managed by the 
   shard, which Kargo can't do yet. Then the TargetSet could set the shard from `params.yaml`,
   each cluster's Argo CD would run the same ApplicationSets narrowed to itself, and the Stages
   and promote task would stay as they are.
+
+## Steps before and after a rollout
+
+A Stage's promotion steps run once per cluster. That suits updating a cluster's Application,
+but not work that should happen once per rollout of a Stage:
+
+- **Before the first cluster:** wait for an approval, such as a change ticket for a production
+  wave, or announce that the rollout is starting.
+- **After the last cluster:** report the result (how many clusters succeeded, failed or were
+  skipped), close the change ticket, or check the fleet as a whole.
+
+A `send-message` step in the promote task today would send one message per cluster: hundreds
+for one production wave. So this repo has no approval or notification steps. Approval is
+promoting each Stage by hand, and notifications can come from Kargo's events (an
+`EventRouter`) rather than from the pipeline.
+
+With steps that run before and after a Stage's rollout, each Stage could declare them next to
+its per-cluster steps: an approval and a "starting" message before, a summary after. The
+`prd.*` Stages could require an approval that `tst` and `stg` don't.
+
+## Verifying each cluster (per-Target verification)
+
+Within a rollout, a cluster's promotion succeeds once `argocd-update` has synced its
+Application to the new revisions. A Stage's verification (`spec.verification`, Argo Rollouts analysis) runs
+once, after every cluster in the rollout is done.
+
+Synced isn't the same as working. A cert-manager upgrade can leave every Pod running while no
+certificate gets issued. With verification only at the end, that version reaches the whole wave
+before anything notices, and `maxFailures` never counts those clusters as failed.
+
+With per-Target verification, each cluster would run an analysis after its promotion, such as a
+test certificate issued, or the addon's error rate from metrics, before it counts as
+succeeded. A failed analysis would count toward `maxFailures`, so a bad version stops after a
+few clusters. Stage verification would stay, for checks of the wave as a whole.
 
 ## One repository instead of two ([argo-cd#12159](https://github.com/argoproj/argo-cd/issues/12159) and [kargo#6614](https://github.com/akuity/kargo/issues/6614))
 

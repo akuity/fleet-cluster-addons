@@ -1,5 +1,0 @@
-# Cluster-wide defaults that every cluster gets and the organization writes itself. A chart kept
-# in this repo: its version is the Git commit Kargo promotes, so the version below never changes.
-apiVersion: v2
-name: cluster-defaults
-version: 1.0.0

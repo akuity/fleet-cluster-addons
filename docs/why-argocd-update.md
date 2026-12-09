@@ -29,9 +29,9 @@ upstream chart and a commit of this repo. Kargo records which Freight each clust
 rolling back is promoting an earlier Freight. Copying the versions into Git would record the
 same thing twice.
 
-**What defines an addon is still in Git.** Shared and group values, in-repo charts and
-manifests are commits of this repo, and per-cluster values are in the inventory. Only the
-choice of *which* commit and chart version each cluster runs lives outside Git.
+**What defines an addon is still in Git.** Shared and group values and manifests are commits
+of this repo, and per-cluster values are in the inventory. Only the choice of *which* commit
+and chart version each cluster runs lives outside Git.
 
 ## Consequences
 

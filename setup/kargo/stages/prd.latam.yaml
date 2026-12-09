@@ -14,6 +14,8 @@ spec:
     sources: {stages: [stg]}
   - origin: {kind: Warehouse, name: aws-load-balancer-controller}
     sources: {stages: [stg]}
+  - origin: {kind: Warehouse, name: cluster-defaults}
+    sources: {stages: [stg]}
   targets:
     selectors:
     - matchLabels:

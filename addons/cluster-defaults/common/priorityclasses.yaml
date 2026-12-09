@@ -1,0 +1,24 @@
+# Priorities for the fleet's workloads.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: platform-critical
+value: 1000000
+description: Cluster addons that other workloads depend on.
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: tenant-high
+value: 10000
+description: Latency-sensitive tenant workloads.
+---
+# Every pod that doesn't name a priority class. Above zero, so lower-priority classes (e.g. for
+# batch jobs) can be added below it.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: tenant-default
+value: 1000
+globalDefault: true
+description: Every pod that doesn't name a priority class.
