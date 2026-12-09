@@ -16,27 +16,20 @@ you're adding.
 
 ## cert-manager
 
-- **All three values layers.** Shared values everywhere; `values-prd.yaml` adds HA replicas,
-  PodDisruptionBudgets and a memory limit in production. Three of the largest production
-  clusters watch far more Certificates and Secrets than most, so they raise the controller's
-  memory in their own inventory values
-  ([example](https://github.com/akuity/fleet-cluster-inventory/blob/main/clusters/prd-aws-na-us-virginia-001/cert-manager/values.yaml)):
+- **Three layers of values**, each applied over the one before:
 
-  ```yaml
-  # clusters/prd-aws-na-us-virginia-001/cert-manager/values.yaml
-  resources:
-    requests:
-      memory: 512Mi
-    limits:
-      memory: 2Gi
-  ```
+  | Layer | File | Used for | Reaches clusters |
+  |---|---|---|---|
+  | 1. Shared | `addons/cert-manager/values.yaml` | CRDs, resource requests, priority class | Through the rollout waves |
+  | 2. Group | `addons/cert-manager/values-prd.yaml` | HA replicas, PodDisruptionBudgets, a memory limit | Through the rollout waves; no effect outside prd |
+  | 3. Cluster | `clusters/<cluster>/cert-manager/values.yaml` in the inventory repo | Exceptions: more memory on the largest clusters ([example](https://github.com/akuity/fleet-cluster-inventory/blob/main/clusters/prd-aws-na-us-virginia-001/cert-manager/values.yaml)) | On merge, that cluster only |
 - **Per-cloud manifests.** Each cloud has its own ClusterIssuer (`issuers/<cloud>/`: Route 53,
   Cloud DNS, Azure DNS). The ApplicationSet picks the folder from the `cloud` segment of the
   cluster's name.
-- **Ordering within an addon.** The ClusterIssuers are in sync wave 1, so they're applied only
-  after the chart is healthy and its webhook can accept them.
 - **Manifests next to an upstream chart.** The issuers are deployed by the same source that
   provides `$values` (`ref` plus `path`), so chart, values and issuers are one Freight.
+- **Ordering within an addon.** The ClusterIssuers are in sync wave 1, so they're applied only
+  after the chart is healthy and its webhook can accept them.
 
 ## aws-load-balancer-controller
 

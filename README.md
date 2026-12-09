@@ -51,7 +51,7 @@ The manifests in `setup/` point at the upstream repositories,
 │   ├── README.md                 # what each example addon demonstrates
 │   └── <addon>/
 │       ├── values.yaml           # organization-wide values for the addon, used on every cluster
-│       ├── values-<env>.yaml     # optional: values for one environment (e.g. values-prd.yaml)
+│       ├── values-<env>.yaml     # optional: group values for one environment (e.g. values-prd.yaml)
 │       ├── <manifests>/          # optional: extra manifests deployed with an upstream chart
 │       └── Chart.yaml, templates/  # instead of an upstream chart: a chart kept in this repo
 ├── docs/                         # design notes and guides
@@ -96,9 +96,9 @@ is optional.
 1. **Shared values**: `addons/<addon>/values.yaml` in this repo. Your organization's
    preferences for the addon, the same on every cluster: whether CRDs are installed, baseline
    resource requests, and so on.
-2. **Environment values**: `addons/<addon>/values-<env>.yaml` in this repo, chosen from the
-   `env` segment of the cluster's name. What differs between production and non-production,
-   such as replica counts and PodDisruptionBudgets in `values-prd.yaml`.
+2. **Group values**: values for a group of clusters, chosen from a segment of the cluster's
+   name. The examples group by environment: `addons/<addon>/values-<env>.yaml` in this repo,
+   e.g. replica counts and PodDisruptionBudgets in `values-prd.yaml`.
 3. **Per-cluster values**: `clusters/<cluster>/<addon>/values.yaml` in the inventory repo.
    Exceptions for one cluster, such as more memory on an unusually large cluster. Most clusters
    have none for most addons.
@@ -109,8 +109,8 @@ through `tst` and `stg` without effect, then reaches production one wave at a ti
 
 Rules:
 
-- Put a value in the lowest layer it applies to: shared unless it differs by environment,
-  environment unless it differs by cluster.
+- Put a value in the lowest layer it applies to: shared unless it differs by group, group
+  unless it differs by cluster.
 - Don't write values that can be derived from the cluster's name or `params.yaml` (cluster
   name, env, cloud, region, ...) into any values file. The ApplicationSet sets them, so a
   copy in a values file would only go stale.
@@ -202,7 +202,9 @@ tst → stg → prd.latam → prd.apac → prd.eu → prd.na → prd.gov
 Every Stage runs the same PromotionTask, `promote`, for each of its clusters. The task works
 out the addon from the Freight's Warehouse (they share the addon's name), looks up the addon in
 the `addons` ConfigMap, and pins that cluster's `<cluster>.<addon>` Application to the
-Freight's chart version and shared-values commit. An addon with no chart in the ConfigMap is
+Freight's chart version and shared-values commit, by setting its `targetRevision`s with
+`argocd-update`. Promotions write nothing to Git: see
+[Why promotions set a revision](docs/why-argocd-update.md). An addon with no chart in the ConfigMap is
 kept entirely in this repo, and only its commit is pinned.
 
 The ConfigMap repeats each addon's chart location from its Warehouse, because Kargo can't yet
