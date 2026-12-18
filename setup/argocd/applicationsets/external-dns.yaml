@@ -54,13 +54,13 @@ spec:
           - $inventory/clusters/{{ .path.basename }}/external-dns/values.yaml   # domainFilters
           valuesObject:
             txtOwnerId: '{{ .path.basename }}'
-      # Also deploys manifests/<cloud>/, if the cloud has any (only Azure does).
+      # Also deploys common/ and <cloud>/, where they exist (only azure/ does).
       - repoURL: https://github.com/akuity/fleet-cluster-addons.git
         ref: values
-        path: addons/external-dns/manifests
+        path: addons/external-dns
         directory:
           recurse: true
-          include: '{{ index (splitList "-" .path.basename) 1 }}/*'
+          include: '{common/*,{{ index (splitList "-" .path.basename) 1 }}/*}'
         targetRevision: main
       - repoURL: https://github.com/akuity/fleet-cluster-inventory.git
         ref: inventory

@@ -1,6 +1,6 @@
 # Why promotions set a revision instead of committing to Git
 
-A common Kargo pattern promotes by **writing to Git**: a step updates a version in a file,
+A common Kargo pattern promotes by writing to Git: a step updates a version in a file,
 commits and pushes, and Argo CD syncs the new commit. This repo doesn't. A promotion runs
 `argocd-update`, which sets each source's `targetRevision` on one cluster's Application to the
 Freight's chart version and commit (`updateTargetRevision: true`). Nothing is committed.
@@ -21,8 +21,8 @@ commits for one chart upgrade. A file per wave avoids that, but then every clust
 changes at once, and the rollout Kargo controls disappears.
 
 **Git doesn't scale as a promotion log.** Hundreds of concurrent promotions pushing to one
-branch contend and retry. Every commit also moves the branch that each Application
-following it tracks, so Argo CD re-renders the whole fleet's addons each time.
+branch contend and retry. Every commit also moves the branch, so Argo CD re-renders every
+Application that follows it, across the whole fleet, each time.
 
 **The Freight already says what's deployed.** Each Freight is an immutable set of versions: the
 upstream chart and a commit of this repo. Kargo records which Freight each cluster has, and

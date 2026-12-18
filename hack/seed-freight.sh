@@ -4,7 +4,7 @@
 # back to. A Warehouse only creates Freight for what it discovers from now on: the newest chart
 # version, and new commits.
 #
-# For each Warehouse in setup/kargo/warehouses/:
+# For each Warehouse in the cluster-addons Project:
 #   - with a chart: the newest patch of each of the N minor versions before the newest, each
 #     with the newest commit of the addon's values
 #   - without a chart: the N commits of the addon before the newest
@@ -14,16 +14,16 @@
 #
 # Usage: hack/seed-freight.sh [N]    (default 3)
 #
-# Needs the kargo CLI logged in, git, curl, jq, yq (mikefarah), and oras for OCI charts. Git
-# commits are read from this clone's origin/<branch>, which must be the repo the Warehouses
-# subscribe to.
+# Needs the kargo CLI logged in, git, curl and jq. Git commits are read from this clone's
+# origin/<branch>, which must be the repo the Warehouses subscribe to. Charts must be public.
 set -euo pipefail
 
 n=${1:-3}
 project=cluster-addons
 root=$(cd "$(dirname "$0")/.." && pwd)
 out=$(mktemp)
-trap 'rm -f "$out"' EXIT
+headers=$(mktemp)
+trap 'rm -f "$out" "$headers"' EXIT
 now=$(date +%s)
 count=0
 
@@ -33,14 +33,48 @@ hours_ago() {
   date -u -d "@$t" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -r "$t" +%Y-%m-%dT%H:%M:%SZ
 }
 
+# Prints every tag of a public OCI repository, $1 (oci://<host>/<path>), through the registry
+# API. Gets an anonymous pull token if the registry asks for one, and follows pagination.
+oci_tags() {
+  local ref=${1#oci://}
+  local host=${ref%%/*} path=${ref#*/}
+  local url="https://$host/v2/$path/tags/list?n=1000" auth=() challenge realm service token next
+  # A GET, not a HEAD: some registries (ghcr.io) reject HEAD here.
+  challenge=$(curl -sS -o /dev/null -D - "$url" | tr -d '\r' |
+    grep -i '^www-authenticate: *bearer' || true)
+  if [[ -n $challenge ]]; then
+    realm=$(sed -nE 's/.*realm="([^"]+)".*/\1/p' <<<"$challenge")
+    service=$(sed -nE 's/.*service="([^"]+)".*/\1/p' <<<"$challenge")
+    token=$(curl -sSf "$realm?service=$service&scope=repository:$path:pull" |
+      jq -r '.token // .access_token')
+    auth=(-H "Authorization: Bearer $token")
+  fi
+  while [[ -n $url ]]; do
+    # ${auth[@]+...}: bash 3.2 (macOS) treats an empty array as unset under set -u.
+    curl -sSfL -D "$headers" ${auth[@]+"${auth[@]}"} "$url" | jq -r '.tags[]?'
+    next=$(tr -d '\r' <"$headers" | sed -nE 's/^[Ll]ink: *<([^>]+)>.*rel="next".*/\1/p')
+    case $next in
+    "") url="" ;;
+    http*) url=$next ;;
+    *) url="https://$host$next" ;;
+    esac
+  done
+}
+
 # Prints a chart's stable versions with major version $3, oldest first.
 chart_versions() {
   local repo=$1 name=$2 major=$3
   if [[ $repo == oci://* ]]; then
-    oras repo tags "${repo#oci://}"
+    oci_tags "$repo"
   else
-    curl -sfL "${repo%/}/index.yaml" | yq ".entries.\"$name\"[].version"
-  fi | grep -E "^v?$major\.[0-9]+\.[0-9]+$" | sort -V
+    # Helm generates index.yaml with each chart's name at two spaces under entries:, and each
+    # version's fields at four.
+    curl -sfL "${repo%/}/index.yaml" | awk -v name="$name" '
+      /^[^ ]/ { chart = "" }
+      /^  [^ -]/ { chart = $1; sub(/:$/, "", chart) }
+      chart == name && /^    version:/ { v = $2; gsub(/["'\'']/, "", v); print v }'
+  fi | grep -E "^v?$major\.[0-9]+\.[0-9]+$" | sed 's/^v//' | sort -V
+  # Kargo records versions without the v (v1.21.3 is 1.21.3), so these do too.
 }
 
 # Prints the newest patch of each of the $1 minor versions before the newest, oldest first.
@@ -54,36 +88,40 @@ older_minors() {
 add_freight() {
   local warehouse=$1 age=$2 git_repo=$3 commit=$4 branch=$5 chart_repo=$6 chart_name=$7 version=$8
   count=$((count + 1))
-  local freight
-  freight=$(WAREHOUSE=$warehouse NAME="seed-$warehouse-$count" DISCOVERED=$(hours_ago "$age") \
-    GIT_REPO=$git_repo COMMIT=$commit BRANCH=$branch \
-    MESSAGE=$(git -C "$root" log -1 --format=%s "$commit") \
-    yq -n '
-      .apiVersion = "kargo.akuity.io/v1alpha1" | .kind = "Freight" |
-      .metadata.name = strenv(NAME) | .metadata.namespace = "'"$project"'" |
-      .origin = {"kind": "Warehouse", "name": strenv(WAREHOUSE)} |
-      .discoveredAt = strenv(DISCOVERED) |
-      .commits = [{"repoURL": strenv(GIT_REPO), "id": strenv(COMMIT), "branch": strenv(BRANCH),
-        "message": strenv(MESSAGE)}]')
-  if [[ -n $version ]]; then
-    # An OCI chart's repoURL names the chart itself, so it has no name.
-    freight=$(CHART_REPO=$chart_repo CHART_NAME=$chart_name VERSION=$version yq '
-      .charts = [{"repoURL": strenv(CHART_REPO), "version": strenv(VERSION)}] |
-      .charts[0].name = strenv(CHART_NAME) | del(.charts[0].name | select(. == ""))' <<<"$freight")
-  fi
-  echo "$freight" >> "$out"
+  # JSON is valid YAML, so kargo apply reads these documents as they are.
+  jq -n --arg project "$project" --arg warehouse "$warehouse" --arg name "seed-$warehouse-$count" \
+    --arg discovered "$(hours_ago "$age")" --arg git_repo "$git_repo" --arg commit "$commit" \
+    --arg branch "$branch" --arg message "$(git -C "$root" log -1 --format=%s "$commit")" \
+    --arg chart_repo "$chart_repo" --arg chart_name "$chart_name" --arg version "$version" '
+    {
+      apiVersion: "kargo.akuity.io/v1alpha1", kind: "Freight",
+      metadata: {name: $name, namespace: $project},
+      origin: {kind: "Warehouse", name: $warehouse},
+      discoveredAt: $discovered,
+      commits: [{repoURL: $git_repo, id: $commit, branch: $branch, message: $message}]
+    }
+    # An OCI chart'"'"'s repoURL names the chart itself, so it has no name.
+    + if $version == "" then {} else
+        {charts: [{repoURL: $chart_repo, version: $version}
+          + if $chart_name == "" then {} else {name: $chart_name} end]}
+      end' >> "$out"
   echo "---" >> "$out"
   echo "  $warehouse: ${version:+chart $version, }commit ${commit:0:7}"
 }
 
-for file in "$root"/setup/kargo/warehouses/*.yaml; do
-  warehouse=$(yq '.metadata.name' "$file")
-  chart_repo=$(yq '.spec.subscriptions[] | select(.chart) | .chart.repoURL' "$file")
-  chart_name=$(yq '.spec.subscriptions[] | select(.chart) | .chart.name // ""' "$file")
-  constraint=$(yq '.spec.subscriptions[] | select(.chart) | .chart.semverConstraint' "$file")
-  git_repo=$(yq '.spec.subscriptions[] | select(.git) | .git.repoURL' "$file")
-  branch=$(yq '.spec.subscriptions[] | select(.git) | .git.branch' "$file")
-  paths=$(yq '.spec.subscriptions[] | select(.git) | .git.includePaths[]' "$file")
+# One Warehouse per line, as JSON. Read on fd 3 so commands in the loop can't consume it.
+warehouses=$(kargo get warehouses --project "$project" -o json |
+  jq -c '(if .kind == "List" then .items else [.] end)[]')
+
+while read -r w <&3; do
+  field() { jq -r "$1" <<<"$w"; }
+  warehouse=$(field '.metadata.name')
+  chart_repo=$(field '.spec.subscriptions[] | select(.chart) | .chart.repoURL')
+  chart_name=$(field '.spec.subscriptions[] | select(.chart) | .chart.name // ""')
+  constraint=$(field '.spec.subscriptions[] | select(.chart) | .chart.semverConstraint')
+  git_repo=$(field '.spec.subscriptions[] | select(.git) | .git.repoURL')
+  branch=$(field '.spec.subscriptions[] | select(.git) | .git.branch')
+  paths=$(field '.spec.subscriptions[] | select(.git) | .git.includePaths[]?')
 
   # What this Warehouse already has: "<chart version> <commit>" per Freight.
   have=$(kargo get freight --project "$project" --warehouse "$warehouse" -o json |
@@ -96,7 +134,12 @@ for file in "$root"/setup/kargo/warehouses/*.yaml; do
   if [[ -n $chart_repo ]]; then
     major=$(sed -E 's/^[^0-9]*([0-9]+).*/\1/' <<<"$constraint")
     commit=$(head -1 <<<"$commits")
-    for version in $(chart_versions "$chart_repo" "$chart_name" "$major" | older_minors "$n" | sort -rV); do
+    # Stop, rather than skip the Warehouse, if the chart's versions can't be listed.
+    if ! all=$(chart_versions "$chart_repo" "$chart_name" "$major") || [[ -z $all ]]; then
+      echo "error: no $major.x versions found for $warehouse's chart $chart_repo" >&2
+      exit 1
+    fi
+    for version in $(older_minors "$n" <<<"$all" | sort -rV); do
       age=$((age + 24))
       grep -qx "$version $commit" <<<"$have" && continue
       add_freight "$warehouse" "$age" "$git_repo" "$commit" "$branch" "$chart_repo" "$chart_name" "$version"
@@ -108,7 +151,7 @@ for file in "$root"/setup/kargo/warehouses/*.yaml; do
       add_freight "$warehouse" "$age" "$git_repo" "$commit" "$branch" "" "" ""
     done
   fi
-done
+done 3<<<"$warehouses"
 
 if [[ $count -eq 0 ]]; then
   echo "Nothing to create."

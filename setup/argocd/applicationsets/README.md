@@ -13,7 +13,9 @@ Kargo TargetSet reads. `.path.basename` is the cluster's name, and `params.yaml`
 An addon that runs on only some clusters narrows the glob on the cluster's name, for example
 `clusters/*-aws-*/params.yaml`. An optional addon instead adds a generator `selector` on the
 cluster's opt-in key, `addon.<addon>: "true"`. Either way, the promote task must skip the same
-clusters: see `<addon>.clouds` and `<addon>.optional` in `setup/kargo/addons.yaml`.
+clusters: see `<addon>.clouds` and `<addon>.optional` in `setup/kargo/addons.yaml`. Stages
+promote every addon to every cluster in their wave, so without this, promotions would fail on
+clusters that have no Application for the addon.
 
 ## Labels and annotation
 
@@ -31,6 +33,11 @@ clusters: see `<addon>.clouds` and `<addon>.optional` in `setup/kargo/addons.yam
 | 2 | This repo, `ref: values` (`$values`) | Pinned by Kargo to the promoted commit |
 | 3 | The inventory repo, `ref: inventory` (`$inventory`) | Always `main`, never pinned: a per-cluster edit reaches only that cluster, on merge |
 
+Each repository is used by at most one source. Argo CD resolves every source of a repository
+to the same commit, and Kargo's `argocd-update` can't tell two of them apart, which is also why
+the inventory is a separate repository (see
+[Why two repositories](../../../docs/why-two-repos.md)).
+
 - **Values files**, later wins: `$values/addons/<addon>/values.yaml`, then
   `values-<cloud>.yaml` and `values-<env>.yaml` (from the cluster's name), then
   `$inventory/clusters/<cluster>/<addon>/values.yaml`. `ignoreMissingValueFiles` is set because
@@ -38,10 +45,11 @@ clusters: see `<addon>.clouds` and `<addon>.optional` in `setup/kargo/addons.yam
 - **Template `targetRevision`s** for sources 1 and 2 are only used when an Application is
   created, e.g. for a new cluster, until its Stage is next promoted. Kargo sets them from then
   on.
-- **An addon with manifests in this repo** gives source 2 a `path` as well as `ref`, so the same
-  source deploys them. A second source of this repo would break Kargo promotions.
-- **An addon of plain YAML kept in this repo** (`cluster-defaults`) has only source 2, as a
-  directory: `path: addons/<addon>` and no `ref`. It has no values, so no source 3 either.
+- **An addon with manifests in this repo** gives source 2 `path: addons/<addon>` as well as
+  `ref`, so the same source deploys them. Its directory `include`, `{common/*,<cloud>/*}`,
+  deploys `common/` everywhere and `<cloud>/` on that cloud's clusters, never the values files.
+- **An addon of plain YAML kept in this repo** (`cluster-defaults`) has only source 2, with the
+  same `path` and `include` and no `ref`. It has no values, so no source 3 either.
 
 ## Kargo owns the revisions
 

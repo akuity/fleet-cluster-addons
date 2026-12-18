@@ -1,15 +1,15 @@
-# Simulation stand-in for setup/kargo/promotiontask.yaml, with the same name, so the Stages run
-# it unchanged. It decides exactly what the real task would update, records that as the step's
-# output, and then waits on httpbingo.org's delay endpoint instead of updating Argo CD. Nothing
-# is deployed.
+# Simulated version of promotiontask.yaml, which the Stages run by default (see
+# docs/simulation.md). It decides exactly what the real task would update, records that as the
+# step's output, and then waits on httpbingo.org's delay endpoint instead of updating Argo CD.
+# Nothing is deployed.
 apiVersion: kargo.akuity.io/v1alpha1
 kind: PromotionTask
 metadata:
-  name: promote
+  name: promote-sim
   namespace: cluster-addons
 spec:
   vars:
-  # The same as the real task.
+  # The same vars as promotiontask.yaml.
   - name: addon
     value: ${{ ctx.targetFreight.origin.name }}
   - name: chartRepoURL
@@ -22,8 +22,6 @@ spec:
     value: ${{ configMap("addons")[vars.addon + ".optional"] }}
   - name: valuesRepoURL
     value: https://github.com/akuity/fleet-cluster-addons.git
-  # Whether the addon is enabled on this cluster: its cloud is one of the addon's clouds, and
-  # for an optional addon, the cluster opted in. If not, there's no Application to update.
   - name: enabled
     value: >-
       ${{ (vars.clouds == "" || target.params.cloud in split(vars.clouds, ","))

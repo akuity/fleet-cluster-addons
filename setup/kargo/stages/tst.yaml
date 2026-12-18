@@ -1,7 +1,8 @@
-# First wave: every test cluster. Takes new Freight straight from the Warehouses.
+# First wave: every test cluster, with Freight straight from the Warehouses.
 #
-# Argo CD Applications name this Stage in their kargo.akuity.io/authorized-stage annotation
-# (see setup/argocd/applicationsets/), which is what lets it update them.
+# Every Stage has this structure, so the comments here cover all of them. A Stage may update
+# only the Argo CD Applications that name it in their kargo.akuity.io/authorized-stage
+# annotation (see setup/argocd/applicationsets/).
 apiVersion: kargo.akuity.io/v1alpha1
 kind: Stage
 metadata:
@@ -28,6 +29,7 @@ spec:
   promotionTemplate:
     spec:
       steps:
-      # One task for every addon: it works out the addon from the Freight.
+      # One task for every addon: it works out the addon from the Freight. promote-sim simulates
+      # the promotion; on a real fleet, use promote (see docs/real-fleet.md).
       - task:
-          name: promote
+          name: promote-sim

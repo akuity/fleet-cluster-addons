@@ -1,18 +1,12 @@
-# A Let's Encrypt ClusterIssuer that proves domain ownership with DNS-01 records in
-# Azure DNS. Deployed only to Azure clusters: the cert-manager ApplicationSet picks
-# addons/cert-manager/issuers/<cloud>/ from the cluster's name.
-#
-# cert-manager authenticates with the cluster's workload identity (ambient credentials), so no
-# secret is stored here. Bind that identity to the cert-manager ServiceAccount when you
-# create the cluster, or with per-cluster values in the inventory.
+# Let's Encrypt, with DNS-01 records in Azure DNS. cert-manager uses the cluster's
+# workload identity, so no secret is stored here: bind that identity to its ServiceAccount
+# when you create the cluster.
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
 metadata:
   name: letsencrypt
   annotations:
-    # After the chart (wave 0) is healthy: the ClusterIssuer is rejected until cert-manager's
-    # webhook is running.
-    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-wave: "1"   # after the chart: its webhook rejects this until then
 spec:
   acme:
     server: https://acme-v02.api.letsencrypt.org/directory

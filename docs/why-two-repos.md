@@ -4,11 +4,8 @@ This example splits the fleet across two Git repositories:
 
 | Repository | Holds | How changes reach clusters |
 |---|---|---|
-| **`fleet-cluster-addons`** (this repo) | Shared addon settings and the Kargo pipeline | Promoted by Kargo, one wave at a time |
+| **`fleet-cluster-addons`** (this repo) | Shared addon settings and the Kargo pipeline | Promoted by Kargo, through the rollout waves |
 | **`fleet-cluster-inventory`** (the companion repo) | The list of clusters and their per-cluster settings | Applied on merge, to the one cluster affected |
-
-This page explains why, what follows from it, and what a single-repository layout could look
-like once two upstream features exist.
 
 ## Two kinds of change
 
@@ -17,7 +14,7 @@ A fleet changes in two different ways, and each needs different handling.
 1. **Changing *what runs on* the fleet.** For example, upgrading cert-manager or turning on high
    availability for every ingress controller. One change reaches hundreds of clusters, so a
    mistake reaches them all. These changes should go through rollout waves (test, then
-   staging, then production a region at a time), with checks between waves and a way to stop or
+   staging, then production by region), with checks between waves and a way to stop or
    roll back.
 2. **Changing *the fleet itself*.** For example, adding a cluster, or setting one cluster's DNS
    zone or cloud IAM role. One change reaches one cluster. Putting it through every wave would
@@ -35,7 +32,7 @@ Each repository holds one kind of change, so each can follow the rules that fit 
 
 **How changes reach clusters:** only through Kargo. Each addon's Warehouse watches two things:
 its upstream release (such as a new cert-manager chart) and this repo's shared settings for
-that addon. Either kind of change becomes a Freight, which Kargo promotes one wave at a time.
+that addon. Either kind of change becomes a Freight, which Kargo promotes through the waves.
 Every cluster runs a known, audited version of each addon, and you can see which wave is on
 which version.
 
@@ -108,9 +105,9 @@ So following `main` there doesn't make a Stage unhealthy.
 
 ## Why not one repository?
 
-It looks simpler, but at fleet scale it forces a bad choice. Today, Argo CD reads a repository
-at a single commit for each Application. So if per-cluster settings sit in the same repo as the
-promoted, wave-pinned shared settings, they're pinned along with them. Then you can either:
+Today, Argo CD reads a repository at a single commit for each Application. If per-cluster
+settings sit in the same repo as the shared settings, Kargo pins them along with the shared
+settings on every promotion. That leaves two options, both bad at fleet scale:
 
 - **Promote per-cluster changes through every wave.** A one-line fix for one cluster becomes a
   new Freight. It waits behind every earlier wave and its approvals, and makes hundreds of
@@ -118,7 +115,7 @@ promoted, wave-pinned shared settings, they're pinned along with them. Then you 
   settings until its wave comes up, because its Application is pinned to a commit from before
   its values existed. For an addon like external-dns, that can mean clusters overwriting each
   other's DNS records.
-- **Or skip promotion entirely,** so every change, including fleet-wide ones, reaches every
+- **Skip promotion entirely,** so every change, including fleet-wide ones, reaches every
   cluster as soon as it's merged.
 
 Two repositories avoid that choice. Fleet-wide changes are promoted in waves, and changes to

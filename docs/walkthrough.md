@@ -1,16 +1,13 @@
 # Walkthrough
 
-Each example follows one change from Git to the fleet. They assume everything in `setup/` is
-applied: the Argo CD ApplicationSets and AppProject, and the Kargo Project, Warehouses, Stages,
-TargetSet, PromotionTask and `addons` ConfigMap. To try them without any clusters, use the
-[Simulation](../sim/README.md).
+Each example follows one change from Git to the fleet. They assume you've followed
+[Getting started](../README.md#getting-started), including `hack/seed-freight.sh`, so there are
+older versions to promote and roll back to.
 
-The Warehouses find only each addon's newest version. Create Freight for a few older ones too,
-so there are versions to promote and roll back to:
-
-```sh
-hack/seed-freight.sh
-```
+In simulation there are no Applications, so skip the `kubectl get applications` commands. Each
+Promotion's step outputs show what it would have set instead. Example 1 merges a change, so it
+needs your own [fork](../README.md#forking). Example 2 promotes existing Freight and works on
+the upstream repositories.
 
 The fleet, from the inventory repo:
 
@@ -81,7 +78,7 @@ kargo promote --project=cluster-addons --freight-alias=wonky-wombat --stage=tst
 ```
 
 The `tst` Stage selects its 24 clusters (Targets with `env: tst`) and starts a rollout, six
-clusters at a time. For each cluster, the `promote` task:
+clusters at a time. For each cluster, the `promote` task (or `promote-sim`, in simulation):
 
 1. works out the addon from the Freight's Warehouse: `cluster-defaults`;
 2. finds no chart for it in the `addons` ConfigMap, so it's kept entirely in this repo;
@@ -104,9 +101,11 @@ Each later Stage takes Freight only from the one before it, so the same Freight 
 kargo promote --project=cluster-addons --freight-alias=wonky-wombat --downstream-from=tst
 ```
 
-That promotes to `stg`. Repeat with `--downstream-from=stg`, then each production wave in turn:
-`prd.latam`, `prd.apac`, `prd.eu`, `prd.na`, `prd.gov`. Production waves go 10% of their clusters
-at a time and stop at the first failure (`maxFailures: 0`).
+That promotes to `stg`. Then `--downstream-from=stg` promotes to all four commercial production
+waves at once: `prd.latam`, `prd.apac`, `prd.eu` and `prd.na`. To go one geo at a time
+instead, use `--stage=prd.<geo>`. Once `prd.na` has the Freight, `--downstream-from=prd.na`
+promotes to `prd.gov`. Production waves go 10% of their clusters at a time and stop at the
+first failure (`maxFailures: 0`).
 
 ## 2. Promoting cert-manager
 

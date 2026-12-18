@@ -1,5 +1,5 @@
 # Azure clusters: Azure DNS, through Workload Identity with one managed identity that every
-# cluster federates to. The provider reads azure.json from manifests/azure/.
+# cluster federates to. The provider reads azure.json from azure/.
 provider:
   name: azure
 serviceAccount:

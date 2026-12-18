@@ -48,10 +48,13 @@ spec:
           - $values/addons/cert-manager/values-{{ index (splitList "-" .path.basename) 1 }}.yaml
           - $values/addons/cert-manager/values-{{ index (splitList "-" .path.basename) 0 }}.yaml
           - $inventory/clusters/{{ .path.basename }}/cert-manager/values.yaml
-      # Also deploys the ClusterIssuers for the cluster's cloud.
+      # Also deploys common/ (none yet) and <cloud>/: the ClusterIssuer for the cluster's cloud.
       - repoURL: https://github.com/akuity/fleet-cluster-addons.git
         ref: values
-        path: addons/cert-manager/issuers/{{ index (splitList "-" .path.basename) 1 }}
+        path: addons/cert-manager
+        directory:
+          recurse: true
+          include: '{common/*,{{ index (splitList "-" .path.basename) 1 }}/*}'
         targetRevision: main
       - repoURL: https://github.com/akuity/fleet-cluster-inventory.git
         ref: inventory

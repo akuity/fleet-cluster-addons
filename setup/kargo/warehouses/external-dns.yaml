@@ -1,5 +1,4 @@
-# Discovers changes to external-dns. Each Freight pairs a version of the upstream chart with a
-# commit of this repo's addons/external-dns.
+# external-dns: the upstream chart plus a commit of addons/external-dns.
 apiVersion: kargo.akuity.io/v1alpha1
 kind: Warehouse
 metadata:

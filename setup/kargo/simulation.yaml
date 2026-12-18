@@ -1,4 +1,4 @@
-# Simulation settings, read by sim/promotiontask.yaml.
+# Simulation settings, read by promotiontask-sim.yaml.
 apiVersion: v1
 kind: ConfigMap
 metadata:

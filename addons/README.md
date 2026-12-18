@@ -34,7 +34,7 @@ Cluster-wide resources the organization writes itself: PriorityClasses, and a St
   | 1. Shared | `addons/cert-manager/values.yaml` | CRDs, resource requests | Through the rollout waves |
   | 2. Group | `addons/cert-manager/values-prd.yaml` | HA replicas, PodDisruptionBudgets, a memory limit | Through the rollout waves; no effect outside prd |
   | 3. Cluster | `clusters/<cluster>/cert-manager/values.yaml` in the inventory repo | Exceptions: more memory on the largest clusters ([example](https://github.com/akuity/fleet-cluster-inventory/blob/main/clusters/prd-aws-na-us-virginia-001/cert-manager/values.yaml)) | On merge, that cluster only |
-- **Per-cloud manifests.** Each cloud has its own ClusterIssuer (`issuers/<cloud>/`: Route 53,
+- **Per-cloud manifests.** Each cloud has its own ClusterIssuer (`<cloud>/`: Route 53,
   Cloud DNS, Azure DNS). The ApplicationSet picks the folder from the `cloud` segment of the
   cluster's name.
 - **Manifests next to an upstream chart.** The issuers are deployed by the same source that
@@ -66,6 +66,6 @@ Cluster-wide resources the organization writes itself: PriorityClasses, and a St
   A new zone for a cluster is a merge to the inventory, with no rollout.
 - **Group values by cloud.** `values-aws.yaml`, `values-gcp.yaml` and `values-azure.yaml` set
   the DNS provider and how it authenticates. Azure also needs a config file, deployed from
-  `manifests/azure/`.
+  `azure/`.
 - **Derived values.** `txtOwnerId` is the cluster's name, so clusters sharing a zone don't
   overwrite each other's records.

@@ -1,7 +1,7 @@
 # Future improvements
 
-Parts of this repo work around features that Argo CD and Kargo don't have yet. This page lists
-them, the workaround used today, and what would get simpler.
+Parts of this repo work around features that Argo CD and Kargo don't have yet. Each one would
+make something simpler:
 
 | Missing feature | Workaround today | Once it exists |
 |---|---|---|
@@ -27,7 +27,8 @@ commits, URLs included. The task could then read everything from the Freight it 
 and the ConfigMap's `<addon>.repoURL` and `<addon>.chart` settings would no longer be needed.
 
 `<addon>.clouds` would stay. It isn't about the Freight: it says which clusters have the addon
-at all (see "Addons on some clusters only" in the README).
+at all (see [Generator](../setup/argocd/applicationsets/README.md#generator) in the
+ApplicationSets README).
 
 ## Selecting sources by name ([kargo#6614](https://github.com/akuity/kargo/issues/6614))
 

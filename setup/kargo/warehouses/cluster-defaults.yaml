@@ -1,5 +1,5 @@
-# Discovers changes to cluster-defaults, plain YAML kept in this repo. There is no upstream release:
-# each Freight is just a commit of addons/cluster-defaults, promoted through the rollout waves.
+# cluster-defaults: plain YAML kept in this repo, so each Freight is just a commit of
+# addons/cluster-defaults.
 apiVersion: kargo.akuity.io/v1alpha1
 kind: Warehouse
 metadata:

@@ -44,7 +44,7 @@ for url in "$addons" "$inventory"; do
 done
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-files=$(grep -rlF -e "$UPSTREAM_ADDONS" -e "$UPSTREAM_INVENTORY" "$root/setup" "$root/sim" || true)
+files=$(grep -rlF -e "$UPSTREAM_ADDONS" -e "$UPSTREAM_INVENTORY" "$root/setup" || true)
 if [[ -z $files ]]; then
   echo "No upstream URLs left in the manifests: nothing to do." >&2
   exit 0
