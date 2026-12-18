@@ -94,6 +94,11 @@ stay the same as new commits arrive. List them with:
 kargo get freight --project=cluster-addons --warehouse=cluster-defaults
 ```
 
+Or choose `cluster-defaults` in the Kargo UI's Freight timeline, at the top of the project page.
+`terrific-whale` is that first commit, from before the addon was plain YAML:
+
+![The Freight timeline for cluster-defaults, from cluster-defaults-v5 to cluster-defaults-v2](images/cluster-defaults-freight.png)
+
 The example promotes v2 to set a baseline, then v3 as the change.
 
 ### Promote v2 to `tst`
@@ -105,9 +110,19 @@ kargo promote --project=cluster-addons --freight-alias=cluster-defaults-v2 --sta
 The `tst` Stage selects its 24 Targets and starts a rollout, six clusters at a time. For each
 cluster, the promote task pins the `<cluster>.cluster-defaults` Application to the Freight's
 commit (see [How a promotion works](conventions.md#how-a-promotion-works)), and Argo CD syncs it.
-In the Kargo UI, the `tst` Stage shows the rollout's progress per cluster. If more clusters fail
-than the Stage allows, the rollout stops, and clusters not yet reached keep their previous
-revision.
+In the Kargo UI, open the `tst` Stage and its Promotions tab to follow the rollout, one square
+per cluster:
+
+![The tst rollout of cluster-defaults-v2, running, with 4 of 24 Promotions done](images/rollout-running.png)
+
+If more clusters fail than the Stage allows, the rollout stops, and clusters not yet reached
+keep their previous revision.
+
+Each square is one cluster's Promotion. Open one to see its steps. In simulation, the
+`compose-output` step records what the real task would set: the Application, chart version and
+values commit.
+
+![One cluster's Promotion, with the promote-sim task's recorded output](images/promotion-steps.png)
 
 On a real fleet, each Application follows `main` until this first promotion pins it. From then
 on, a merge changes nothing until it's promoted.
@@ -138,6 +153,8 @@ That promotes to `stg`. Then `--downstream-from=stg` promotes to all four commer
 waves at once: `prd.latam`, `prd.apac`, `prd.eu` and `prd.na`. To go one geo at a time
 instead, use `--stage=prd.<geo>`. Once `prd.na` has the Freight, `--downstream-from=prd.na`
 promotes to `prd.gov`.
+
+![The pipeline with prd.apac, prd.eu, prd.latam and prd.na promoting at once, and prd.gov waiting](images/prd-waves-parallel.png)
 
 ### Your own change
 
