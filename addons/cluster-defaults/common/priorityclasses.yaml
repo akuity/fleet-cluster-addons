@@ -22,3 +22,12 @@ metadata:
 value: 1000
 globalDefault: true
 description: Every pod that doesn't name a priority class.
+---
+# Batch jobs: below the default, and never preempts other pods to get scheduled.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: tenant-batch
+value: 100
+preemptionPolicy: Never
+description: Batch jobs that can wait for capacity.
