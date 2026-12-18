@@ -1,7 +1,7 @@
 # Example addons
 
 Each example addon shows a different fleet-management pattern. Use the one closest to the addon
-you're adding.
+you're adding, and follow [Adding an addon](../docs/adding-an-addon.md).
 
 | Addon | Distributed as | Runs on | Varies by env | Varies by cloud | Per-cluster values | Ordering |
 |---|---|---|---|---|---|---|

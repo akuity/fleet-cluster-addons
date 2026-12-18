@@ -71,11 +71,11 @@ spec:
     helm:
       ignoreMissingValueFiles: true    # most clusters have no per-cluster values
       valueFiles:
-      - $addons/addons/cert-manager/values.yaml
+      - $values/addons/cert-manager/values.yaml
       - $inventory/clusters/prd-aws-na-us-virginia-003/cert-manager/values.yaml
   # 2. Shared values. Pinned by Kargo to the promoted commit of this repo.
   - repoURL: https://github.com/akuity/fleet-cluster-addons.git
-    ref: addons
+    ref: values
     targetRevision: 3f9c2a1
   # 3. Per-cluster values. Never pinned: a merge affects only this cluster.
   - repoURL: https://github.com/akuity/fleet-cluster-inventory.git
@@ -152,7 +152,7 @@ repo twice: shared values at the promoted commit, per-cluster values at `main`.
    [argoproj/argo-cd#12159](https://github.com/argoproj/argo-cd/issues/12159). In a
    multi-source Application, every source of the same repository must resolve to the same
    commit. Otherwise Argo CD refuses to render the Application. The repo server checks out each
-   repository once per Application, so it can't read `$addons` at one commit and `$inventory`
+   repository once per Application, so it can't read `$values` at one commit and `$inventory`
    at another.
 2. **Kargo: `argocd-update` can't tell two sources of the same repository apart.**
    [akuity/kargo#6614](https://github.com/akuity/kargo/issues/6614). A source update matches
@@ -195,11 +195,11 @@ spec:
     helm:
       ignoreMissingValueFiles: true
       valueFiles:
-      - $addons/addons/cert-manager/values.yaml
+      - $values/addons/cert-manager/values.yaml
       - $inventory/inventory/clusters/prd-aws-na-us-virginia-003/cert-manager/values.yaml
   - name: shared-values
     repoURL: https://github.com/akuity/fleet-cluster-addons.git
-    ref: addons
+    ref: values
     targetRevision: 3f9c2a1      # pinned by Kargo
   - name: cluster-values
     repoURL: https://github.com/akuity/fleet-cluster-addons.git   # same repo...

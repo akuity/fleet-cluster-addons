@@ -40,8 +40,10 @@ the inventory is a separate repository (see
 
 - **Values files**, later wins: `$values/addons/<addon>/values.yaml`, then
   `values-<cloud>.yaml` and `values-<env>.yaml` (from the cluster's name), then
-  `$inventory/clusters/<cluster>/<addon>/values.yaml`. `ignoreMissingValueFiles` is set because
-  most addons have no file for most clouds, environments and clusters.
+  `$inventory/clusters/<cluster>/<addon>/values.yaml`. See
+  [Addon values](../../../docs/conventions.md#addon-values) for what goes in each.
+  `ignoreMissingValueFiles` is set because most addons have no file for most clouds,
+  environments and clusters.
 - **Template `targetRevision`s** for sources 1 and 2 are only used when an Application is
   created, e.g. for a new cluster, until its Stage is next promoted. Kargo sets them from then
   on.

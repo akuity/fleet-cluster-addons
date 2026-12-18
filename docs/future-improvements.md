@@ -7,7 +7,7 @@ make something simpler:
 |---|---|---|
 | [akuity/kargo#7667](https://github.com/akuity/kargo/issues/7667): read a Freight's artifacts without knowing their URLs | The `addons` ConfigMap repeats each addon's chart location | The ConfigMap's chart settings go away |
 | [akuity/kargo#6614](https://github.com/akuity/kargo/issues/6614): select Application sources by name | The PromotionTask must spell each source's `repoURL` (and `chart`) exactly as the Application does | Sources are selected by name; no URLs in the PromotionTask |
-| [argoproj/argo-cd#12159](https://github.com/argoproj/argo-cd/issues/12159): one repository at different revisions in one Application | Per-cluster values live in a second repository | With #6614 as well, the inventory can move back into this repo |
+| [argoproj/argo-cd#12159](https://github.com/argoproj/argo-cd/issues/12159): one repository at different revisions in one Application | Per-cluster values live in a second repository | With #6614 as well, the inventory can move back into this repo: see [Why two repositories](why-two-repos.md#the-future-one-repository) |
 | Sharded Targets | One central Argo CD manages every cluster | Clusters in one Stage can be managed by different Argo CDs, e.g. one per cluster |
 | Steps before and after a Stage's rollout | Approval is promoting each Stage by hand; notifications come from Kargo events, not the pipeline | A Stage can wait for an approval before its first cluster and notify once after its last |
 | Skip a Target's promotion | A cluster without the addon runs the promotion with every step skipped, so Kargo records the addon's Freight as promoted there | Such clusters are skipped, and Kargo shows Freight only on clusters that have the addon |
@@ -146,13 +146,3 @@ With per-Target verification, each cluster would run an analysis after its promo
 test certificate issued, or the addon's error rate from metrics, before it counts as
 succeeded. A failed analysis would count toward `maxFailures`, so a bad version stops after a
 few clusters. Stage verification would stay, for checks of the wave as a whole.
-
-## One repository instead of two ([argo-cd#12159](https://github.com/argoproj/argo-cd/issues/12159) and [kargo#6614](https://github.com/akuity/kargo/issues/6614))
-
-Per-cluster values are in a second repository because an Argo CD Application can't read one
-repository at two revisions: shared values at the promoted commit and per-cluster values at
-`main`. Kargo also can't tell two sources of the same repository apart, which kargo#6614 fixes.
-
-With both fixed, the inventory can move back into this repository.
-[Why two repositories](why-two-repos.md#the-future-one-repository) shows what that would look
-like, and why you might keep two repositories anyway.

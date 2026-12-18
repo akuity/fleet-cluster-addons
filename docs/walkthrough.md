@@ -1,26 +1,80 @@
 # Walkthrough
 
-Each example promotes an addon's Freight through the waves. They assume you've followed
-[Getting started](../README.md#getting-started), including `hack/seed-freight.sh`, so each
-addon has older versions to promote and roll back to. Both work on the upstream repositories,
-with no fork.
+The first example introduces Targets in the Kargo UI. The others promote an addon's Freight
+through the waves. They assume you've followed [Getting started](../README.md#getting-started),
+including `hack/seed-freight.sh`, so each addon has older versions to promote and roll back
+to. All of them work on the upstream repositories, with no fork.
 
-In simulation there are no Applications, so skip the `kubectl get applications` commands. Each
-Promotion's step outputs show what it would have set instead.
+> [!NOTE]
+> In simulation there are no Applications, so skip the `kubectl get applications` commands.
+> Each Promotion's step outputs show what it would have set instead.
 
-The fleet, from the inventory repo:
+**Contents**
 
-| Stage | Clusters | At a time (`maxConcurrent`) |
-|---|---|---|
-| `tst` | 24 | 25% |
-| `stg` | 56 | 25% |
-| `prd.latam` | 40 | 10% |
-| `prd.apac` | 64 | 10% |
-| `prd.eu` | 80 | 10% |
-| `prd.na` | 112 | 10% |
-| `prd.gov` | 24 | 10% |
+1. [Targets: how Stages select clusters](#1-targets-how-stages-select-clusters)
+2. [A simple promotion, wave by wave (cluster-defaults)](#2-a-simple-promotion-wave-by-wave-cluster-defaults)
+3. [A chart upgrade and rollback (cert-manager)](#3-a-chart-upgrade-and-rollback-cert-manager)
 
-## 1. A change to cluster-defaults
+## 1. Targets: how Stages select clusters
+
+A Target is something a Stage promotes to. Kargo gives every Target labels and params, and
+lets a Stage select its Targets by label. What a Target represents, and which labels and params
+it carries, is up to you. This section shows Kargo's part, and points out where the rest is
+this example's convention.
+
+In this example, each Target is one cluster. The `cluster-addons` TargetSet
+([`setup/kargo/targetset.yaml`](../setup/kargo/targetset.yaml)) generates one from every
+`clusters/<cluster>/params.yaml` in the inventory repo, so adding a cluster folder there adds a
+Target. Open the project's **Targets** page in the Kargo UI to see all 400 of them.
+
+### Labels organize Targets
+
+Targets can carry any labels. The UI's Labels panel counts Targets by each label value, and its
+search box takes a label selector.
+
+This example's labels come from its naming convention for clusters,
+`<env>-<cloud>-<geo>-<country>-<city>-<id>`: the TargetSet labels each Target `env`, `cloud`,
+`geo`, `country` and `city`, from its cluster's name. In the List view, `env=prd,geo=eu` finds
+the 80 production clusters in Europe:
+
+![The Targets list filtered by env=prd,geo=eu, showing 80 Targets](images/targets-selector.png)
+
+### Stages select Targets by label
+
+A Stage doesn't list its Targets. It selects them with a label selector, like the search above:
+
+```yaml
+# setup/kargo/stages/prd.eu.yaml
+targets:
+  selectors:
+  - matchLabels:
+      env: prd
+      geo: eu
+```
+
+So `prd.eu` governs the 80 Targets above, and a new cluster joins its Stage as soon as its
+Target exists. Group by **Stage** to see each Stage's Targets, and how far each Stage has got
+with its Freight:
+
+![The Targets page grouped by Stage, with one card per Stage](images/targets-by-stage.png)
+
+This example's rollout waves are one Stage per environment, and one per geo in production. See
+[Rollout waves](conventions.md#rollout-waves) for their order and pace.
+
+### Params carry what a promotion needs
+
+A Target's params are free-form values that promotion steps read as `target.params.<key>`, and
+its name is `target.name`. Expand a Target in the List view to see its params, and the Freight
+each of its Stages has promoted to it:
+
+![One Target expanded, showing its Stage, Freight and params](images/target-params.png)
+
+The keys are this example's, set by the TargetSet: see
+[Kargo Targets](conventions.md#kargo-targets) for each one. The promote task reads `cloud` and
+`addons` to skip clusters that don't run the addon, and `target.name` to find the cluster's
+`<cluster>.<addon>` Application.
+
+## 2. A simple promotion, wave by wave (cluster-defaults)
 
 The simplest addon: plain YAML kept in this repo, so its Freight is a single commit and its
 Application has one source of this repo. Its last four commits are each a piece of Freight,
@@ -42,47 +96,21 @@ kargo get freight --project=cluster-addons --warehouse=cluster-defaults
 
 The example promotes v2 to set a baseline, then v3 as the change.
 
-### Before the first promotion
-
-The cluster-defaults ApplicationSet has already created one Application per cluster,
-`<cluster>.cluster-defaults`, at `main` of this repo, the revision in its template.
-
-```sh
-kubectl get applications -n argocd -l addon=cluster-defaults,env=tst \
-  -o custom-columns='NAME:.metadata.name,REVISION:.spec.sources[0].targetRevision'
-```
-
-```
-NAME                                         REVISION
-tst-aws-apac-au-sydney-001.cluster-defaults  main
-tst-aws-apac-in-mumbai-001.cluster-defaults  main
-...
-```
-
-Until Kargo first promotes to a cluster, its Application follows `main`, so a merge reaches
-it directly. From its first promotion on, each revision is a commit SHA, and a merge changes
-nothing until it's promoted.
-
 ### Promote v2 to `tst`
 
 ```sh
 kargo promote --project=cluster-addons --freight-alias=cluster-defaults-v2 --stage=tst
 ```
 
-The `tst` Stage selects its 24 clusters (Targets with `env: tst`) and starts a rollout, six
-clusters at a time. For each cluster, the `promote` task (or `promote-sim`, in simulation):
+The `tst` Stage selects its 24 Targets and starts a rollout, six clusters at a time. For each
+cluster, the promote task pins the `<cluster>.cluster-defaults` Application to the Freight's
+commit (see [How a promotion works](conventions.md#how-a-promotion-works)), and Argo CD syncs it.
+In the Kargo UI, the `tst` Stage shows the rollout's progress per cluster. If more clusters fail
+than the Stage allows, the rollout stops, and clusters not yet reached keep their previous
+revision.
 
-1. works out the addon from the Freight's Warehouse: `cluster-defaults`;
-2. finds no chart for it in the `addons` ConfigMap, so it's kept entirely in this repo;
-3. runs `argocd-update` on `<cluster>.cluster-defaults`, setting the source's `targetRevision`
-   to the Freight's commit.
-
-Argo CD syncs each Application to that commit. Nothing is committed to Git (see
-[Why promotions set a revision](why-argocd-update.md)). In the Kargo UI, the `tst` Stage shows
-the rollout's progress per cluster.
-
-If more clusters fail than `maxFailures` allows (10% in `tst`), the rollout stops, and clusters
-not yet reached keep their previous revision.
+On a real fleet, each Application follows `main` until this first promotion pins it. From then
+on, a merge changes nothing until it's promoted.
 
 ### Promote v3, the change
 
@@ -109,8 +137,7 @@ kargo promote --project=cluster-addons --freight-alias=cluster-defaults-v3 --dow
 That promotes to `stg`. Then `--downstream-from=stg` promotes to all four commercial production
 waves at once: `prd.latam`, `prd.apac`, `prd.eu` and `prd.na`. To go one geo at a time
 instead, use `--stage=prd.<geo>`. Once `prd.na` has the Freight, `--downstream-from=prd.na`
-promotes to `prd.gov`. Production waves go 10% of their clusters at a time and stop at the
-first failure (`maxFailures: 0`).
+promotes to `prd.gov`.
 
 ### Your own change
 
@@ -118,7 +145,7 @@ With your own [fork](../README.md#forking), merge a change under `addons/cluster
 `main`. The `cluster-defaults` Warehouse watches that folder, sees the commit, and makes it a
 new piece of Freight, which you promote the same way.
 
-## 2. Promoting cert-manager
+## 3. A chart upgrade and rollback (cert-manager)
 
 An addon with an upstream chart. Its Freight has two parts: the chart version and a commit of
 `addons/cert-manager` (shared and group values, and the ClusterIssuers).
@@ -134,7 +161,7 @@ tst-aws-apac-au-sydney-001.cert-manager  v1.21.3   main
 ...
 ```
 
-Promote it as in example 1: an older version first, then the newest to see an upgrade, or the
+Promote it as in example 2: an older version first, then the newest to see an upgrade, or the
 older one again to roll back:
 
 ```sh
