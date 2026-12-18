@@ -7,7 +7,9 @@
 # For each Warehouse in the cluster-addons Project:
 #   - with a chart: the newest patch of each of the N minor versions before the newest, each
 #     with the newest commit of the addon's values
-#   - without a chart: the N commits of the addon before the newest
+#   - without a chart: the N commits of the addon before the newest. Each of these and the
+#     newest is aliased <warehouse>-v<k>, numbering the addon's commits from its first, so
+#     aliases stay the same as commits are added. Existing Freight is renamed to match.
 #
 # Freight that already exists is skipped, so it is safe to run again. Kargo checks that each
 # Freight matches its Warehouse's subscriptions, but not their semverConstraints.
@@ -84,15 +86,17 @@ older_minors() {
 }
 
 # Appends one Freight to $out. Args: warehouse, hours ago, commit repo, commit, branch, then
-# chart repo, chart name, chart version (empty for no chart).
+# chart repo, chart name, chart version (empty for no chart), then alias (empty for Kargo's).
 add_freight() {
   local warehouse=$1 age=$2 git_repo=$3 commit=$4 branch=$5 chart_repo=$6 chart_name=$7 version=$8
+  local alias=$9
   count=$((count + 1))
   # JSON is valid YAML, so kargo apply reads these documents as they are.
-  jq -n --arg project "$project" --arg warehouse "$warehouse" --arg name "seed-$warehouse-$count" \
+  jq -n --arg project "$project" --arg warehouse "$warehouse" --arg name "seed-$warehouse-${version:+$version-}${commit:0:7}" \
     --arg discovered "$(hours_ago "$age")" --arg git_repo "$git_repo" --arg commit "$commit" \
     --arg branch "$branch" --arg message "$(git -C "$root" log -1 --format=%s "$commit")" \
-    --arg chart_repo "$chart_repo" --arg chart_name "$chart_name" --arg version "$version" '
+    --arg chart_repo "$chart_repo" --arg chart_name "$chart_name" --arg version "$version" \
+    --arg alias "$alias" '
     {
       apiVersion: "kargo.akuity.io/v1alpha1", kind: "Freight",
       metadata: {name: $name, namespace: $project},
@@ -104,9 +108,15 @@ add_freight() {
     + if $version == "" then {} else
         {charts: [{repoURL: $chart_repo, version: $version}
           + if $chart_name == "" then {} else {name: $chart_name} end]}
-      end' >> "$out"
+      end
+    + if $alias == "" then {} else {alias: $alias} end' >> "$out"
   echo "---" >> "$out"
-  echo "  $warehouse: ${version:+chart $version, }commit ${commit:0:7}"
+  echo "  $warehouse: ${version:+chart $version, }commit ${commit:0:7}${alias:+ as $alias}"
+}
+
+# Prints "<name><tab><alias>" of the Freight in $have with chart version $1 and commit $2.
+find_freight() {
+  awk -F'\t' -v v="$1" -v c="$2" '$1 == v && $2 == c { print $3 "\t" $4; exit }' <<<"$have"
 }
 
 # One Warehouse per line, as JSON. Read on fd 3 so commands in the loop can't consume it.
@@ -123,10 +133,10 @@ while read -r w <&3; do
   branch=$(field '.spec.subscriptions[] | select(.git) | .git.branch')
   paths=$(field '.spec.subscriptions[] | select(.git) | .git.includePaths[]?')
 
-  # What this Warehouse already has: "<chart version> <commit>" per Freight.
+  # What this Warehouse already has: chart version, commit, name and alias per Freight.
   have=$(kargo get freight --project "$project" --warehouse "$warehouse" -o json |
     jq -r '(if .kind == "List" then .items else [.] end)[]
-      | "\(.charts[0].version // "") \(.commits[0].id // "")"')
+      | [.charts[0].version // "", .commits[0].id // "", .metadata.name, .alias // ""] | @tsv')
 
   # shellcheck disable=SC2086 # paths is a list
   commits=$(git -C "$root" log --format=%H "origin/$branch" -- $paths)
@@ -141,14 +151,27 @@ while read -r w <&3; do
     fi
     for version in $(older_minors "$n" <<<"$all" | sort -rV); do
       age=$((age + 24))
-      grep -qx "$version $commit" <<<"$have" && continue
-      add_freight "$warehouse" "$age" "$git_repo" "$commit" "$branch" "$chart_repo" "$chart_name" "$version"
+      [[ -n $(find_freight "$version" "$commit") ]] && continue
+      add_freight "$warehouse" "$age" "$git_repo" "$commit" "$branch" "$chart_repo" "$chart_name" "$version" ""
     done
   else
-    for commit in $(sed -n "2,$((n + 1))p" <<<"$commits"); do
-      age=$((age + 24))
-      grep -qx " $commit" <<<"$have" && continue
-      add_freight "$warehouse" "$age" "$git_repo" "$commit" "$branch" "" "" ""
+    total=$(grep -c . <<<"$commits" || true)
+    i=0
+    for commit in $(head -n "$((n + 1))" <<<"$commits"); do
+      i=$((i + 1))
+      age=$(((i - 1) * 24))
+      alias=$warehouse-v$((total - i + 1))
+      found=$(find_freight "" "$commit")
+      if [[ -n $found ]]; then
+        if [[ ${found#*$'\t'} != "$alias" ]]; then
+          kargo update freight --project "$project" --name "${found%%$'\t'*}" --new-alias "$alias" >/dev/null
+          echo "  $warehouse: commit ${commit:0:7} renamed $alias"
+        fi
+      elif [[ $i -eq 1 ]]; then
+        echo "  $warehouse: no Freight yet for the newest commit, ${commit:0:7}; run again once the Warehouse has it" >&2
+      else
+        add_freight "$warehouse" "$age" "$git_repo" "$commit" "$branch" "" "" "" "$alias"
+      fi
     done
   fi
 done 3<<<"$warehouses"

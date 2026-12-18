@@ -57,8 +57,9 @@ and no clusters. You need the `kargo` CLI logged in to a Kargo Enterprise instan
    ```sh
    kargo apply -R -f setup/kargo/
    ```
-2. **Optional: create Freight for older versions.** The Warehouses find only each addon's
-   newest version. To have older versions to promote and roll back to, run:
+2. **Create Freight for older versions.** The Warehouses find only each addon's newest
+   version. The [Walkthrough](docs/walkthrough.md) promotes an older version and then a newer
+   one, so create Freight for the three versions before each addon's newest:
 
    ```sh
    hack/seed-freight.sh
