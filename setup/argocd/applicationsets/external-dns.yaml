@@ -69,8 +69,5 @@ spec:
         name: '{{ .path.basename }}'
         namespace: external-dns
       syncPolicy:
-        automated:
-          prune: true
-          selfHeal: true
         syncOptions:
         - CreateNamespace=true

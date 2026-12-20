@@ -20,7 +20,7 @@ To see it in action without any clusters, follow [Getting started](#getting-star
   per cluster, and each Stage picks its clusters by label. See
   [Targets](docs/walkthrough.md#1-targets-how-stages-select-clusters) in the walkthrough.
 - **Fleet-wide and per-cluster changes, handled differently:** shared settings are promoted
-  through the waves, while a per-cluster override applies on merge. See
+  through the waves, while a per-cluster override reaches only its cluster, without a rollout. See
   [Two repositories](#two-repositories).
 - **Common addon patterns:** addons on every cluster, on one cloud only, or on clusters that opt
   in; upstream charts or plain YAML; values and manifests that vary by cloud and environment.
@@ -34,7 +34,7 @@ changes need different handling:
 | Repository | Holds | How changes reach clusters |
 |---|---|---|
 | **`fleet-cluster-addons`** (this repo) | Shared addon settings and the Kargo pipeline | Promoted by Kargo, through the rollout waves |
-| **`fleet-cluster-inventory`** | The list of clusters and their per-cluster settings | Applied on merge, to the one cluster affected |
+| **`fleet-cluster-inventory`** | The list of clusters and their per-cluster settings | Applied to the one cluster affected, at its next promotion or a manual sync |
 
 The inventory is the companion
 [`fleet-cluster-inventory`](https://github.com/akuity/fleet-cluster-inventory) repository. Its

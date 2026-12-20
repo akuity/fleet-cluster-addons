@@ -31,7 +31,7 @@ clusters that have no Application for the addon.
 |---|---|---|
 | 1 | The upstream chart | Pinned by Kargo to the promoted version |
 | 2 | This repo, `ref: values` (`$values`) | Pinned by Kargo to the promoted commit |
-| 3 | The inventory repo, `ref: inventory` (`$inventory`) | Always `main`, never pinned: a per-cluster edit reaches only that cluster, on merge |
+| 3 | The inventory repo, `ref: inventory` (`$inventory`) | Always `main`, never pinned: a per-cluster edit reaches only that cluster, at its next sync |
 
 Each repository is used by at most one source. Argo CD resolves every source of a repository
 to the same commit, and Kargo's `argocd-update` can't tell two of them apart, which is also why
@@ -62,6 +62,20 @@ on sources 1 and 2.
 Editing a template's sources (e.g. adding a values file) resets every Application to the
 template's `targetRevision`s until each Stage is promoted again. Update them to the latest
 promoted values in the same change.
+
+## Sync
+
+No ApplicationSet turns on automated sync. An Application syncs only when Kargo promotes to it,
+or when you sync it by hand. A new Application stays OutOfSync until its Stage's next
+promotion.
+
+- **A per-cluster change**, in the inventory repo, reaches its cluster at the next sync of
+  that cluster's Application. To apply it now, sync `<cluster>.<addon>` by hand. Otherwise the
+  next promotion of the addon to that cluster deploys it along with the Freight.
+- **Kargo's sync doesn't prune.** `argocd-update` starts a sync with the Application's
+  `syncOptions` and `retry`, but without pruning, so a resource removed from an addon stays on
+  the cluster until you sync with prune.
+- **No self-heal.** Drift on a cluster stays until the next sync.
 
 ## Deletion
 

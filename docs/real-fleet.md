@@ -14,8 +14,8 @@ reach and that has every fleet cluster registered under its folder name in the i
    kubectl apply -f setup/argocd/applicationsets/
    ```
 
-   The ApplicationSets create one Application per cluster and addon. Until Kargo first
-   promotes to them, they follow `main`.
+   The ApplicationSets create one Application per cluster and addon, without syncing them.
+   Each one stays OutOfSync until Kargo first promotes to it.
 3. **Switch the Stages to the real promote task**, then apply the Kargo resources and commit
    the change to your fork:
 
@@ -26,7 +26,7 @@ reach and that has every fleet cluster registered under its folder name in the i
    ```
 
    The Stages then run `promote`, which updates each cluster's Argo CD Application.
-4. **Promote each addon's current Freight through every wave once.** From then on, each
-   Application is pinned to a promoted revision, and a merge to `main` reaches clusters only
-   when it's promoted. The [Walkthrough](walkthrough.md) shows the commands. Freight the
+4. **Promote each addon's current Freight through every wave once.** Nothing is deployed
+   until then. Argo CD syncs an Application only when Kargo promotes to it, or when you sync
+   it by hand, so a merge to `main` reaches clusters only when it's promoted. The [Walkthrough](walkthrough.md) shows the commands. Freight the
    simulation already promoted still has to be promoted again: the simulation changed nothing.

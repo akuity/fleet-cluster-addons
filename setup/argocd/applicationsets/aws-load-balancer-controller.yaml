@@ -63,9 +63,6 @@ spec:
         name: '{{ .path.basename }}'
         namespace: kube-system
       syncPolicy:
-        automated:
-          prune: true
-          selfHeal: true
         syncOptions:
         # The chart's Certificate and Issuer need cert-manager's CRDs, which another addon
         # installs. On a new cluster this Application may sync first: skip the dry run for

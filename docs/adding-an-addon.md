@@ -76,7 +76,8 @@ hack/seed-freight.sh   # optional: Freight for older versions
 ```
 
 Then promote the addon's Freight through the waves, as in the [Walkthrough](walkthrough.md).
-On a real fleet, the new Applications follow `main` until their first promotion.
+On a real fleet, the new Applications are created without syncing, and stay OutOfSync until
+their first promotion.
 
 If clusters need per-cluster values, add `clusters/<cluster>/<addon>/values.yaml` to the
-inventory repo before promoting. Those apply on merge, without a rollout.
+inventory repo before promoting, so the first promotion deploys them.

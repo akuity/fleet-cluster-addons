@@ -123,8 +123,9 @@ values commit.
 
 ![One cluster's Promotion, with the promote-sim task's recorded output](images/promotion-steps.png)
 
-On a real fleet, each Application follows `main` until this first promotion pins it. From then
-on, a merge changes nothing until it's promoted.
+On a real fleet, Argo CD doesn't sync these Applications on its own. Each one stays OutOfSync
+until this first promotion pins and syncs it, and from then on a merge changes nothing until
+it's promoted.
 
 ### Promote v3, the change
 

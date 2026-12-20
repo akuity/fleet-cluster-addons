@@ -43,7 +43,3 @@ spec:
           include: '{common/*,{{ index (splitList "-" .path.basename) 1 }}/*}'
       destination:
         name: '{{ .path.basename }}'
-      syncPolicy:
-        automated:
-          prune: true
-          selfHeal: true

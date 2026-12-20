@@ -50,7 +50,7 @@ is optional.
 
 Layers 1 and 2 are **promoted through the rollout waves**: a change to `values-prd.yaml` passes
 through `tst` and `stg` without effect, then reaches the production waves. Layer 3 is
-**applied on merge**, to that cluster only.
+**applied to that cluster only**, at its next promotion or a manual sync of its Application.
 
 Rules:
 

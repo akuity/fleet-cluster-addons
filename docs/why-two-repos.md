@@ -5,7 +5,7 @@ This example splits the fleet across two Git repositories:
 | Repository | Holds | How changes reach clusters |
 |---|---|---|
 | **`fleet-cluster-addons`** (this repo) | Shared addon settings and the Kargo pipeline | Promoted by Kargo, through the rollout waves |
-| **`fleet-cluster-inventory`** (the companion repo) | The list of clusters and their per-cluster settings | Applied on merge, to the one cluster affected |
+| **`fleet-cluster-inventory`** (the companion repo) | The list of clusters and their per-cluster settings | Applied to the one cluster affected, at its next promotion or a manual sync |
 
 ## Two kinds of change
 
@@ -47,9 +47,12 @@ Merging here starts a fleet-wide rollout, so reviews should match that.
 | Facts Kargo needs about each cluster | `params.yaml`: `region: us-east-1` |
 | Per-cluster settings for an addon, only where a cluster differs | `clusters/prd-aws-na-us-virginia-003/external-dns/values.yaml`: its DNS zone and IAM role |
 
-**How changes reach clusters:** directly, on merge. Adding a folder enrolls a cluster: Kargo
-creates a Target for it and Argo CD creates its addon Applications, with its own settings in
-place from the first sync. Editing a cluster's settings affects that cluster only.
+**How changes reach clusters:** directly, without a rollout. Argo CD doesn't sync
+automatically, so a change is applied the next time that cluster's Application syncs: when
+Kargo next promotes the addon to the cluster, or when you sync the Application by hand. Adding
+a folder enrolls a cluster: Kargo creates a Target for it and Argo CD creates its addon
+Applications, with its own settings in place from the first sync. Editing a cluster's settings
+affects that cluster only.
 
 **Who changes it:** often your cluster-creation automation (Terraform, Crossplane, Cluster API
 pipelines) or the teams that own specific clusters. They can enroll and configure clusters
@@ -77,7 +80,7 @@ spec:
   - repoURL: https://github.com/akuity/fleet-cluster-addons.git
     ref: values
     targetRevision: 3f9c2a1
-  # 3. Per-cluster values. Never pinned: a merge affects only this cluster.
+  # 3. Per-cluster values. Never pinned: a merge affects only this cluster, at its next sync.
   - repoURL: https://github.com/akuity/fleet-cluster-inventory.git
     ref: inventory
     targetRevision: main
@@ -118,8 +121,8 @@ settings on every promotion. That leaves two options, both bad at fleet scale:
 - **Skip promotion entirely,** so every change, including fleet-wide ones, reaches every
   cluster as soon as it's merged.
 
-Two repositories avoid that choice. Fleet-wide changes are promoted in waves, and changes to
-one cluster apply right away to that cluster.
+Two repositories avoid that choice. Fleet-wide changes are promoted in waves, and a change to
+one cluster can be applied to that cluster alone, with a manual sync.
 
 ## Consequences of two repositories
 
@@ -127,8 +130,8 @@ one cluster apply right away to that cluster.
   and review rules. In return, access can follow responsibility: provisioning automation
   and cluster owners can write to the inventory without being able to change the whole fleet.
 - **Per-cluster settings skip the rollout waves.** This is the point of the split: a change
-  that reaches one cluster applies to it on merge. Review inventory changes like any
-  production change to that cluster.
+  that reaches one cluster applies to it at its next promotion or a manual sync, whichever
+  comes first. Review inventory changes like any production change to that cluster.
 - **Changes that span both repositories need ordering.** If a new addon version needs a new
   per-cluster setting, merge the setting to the inventory *before* the version is promoted.
   Kargo can't do this for you, because per-cluster settings are not part of the Freight.
@@ -138,7 +141,7 @@ one cluster apply right away to that cluster.
 > If a change should reach **every** cluster, it goes in **`fleet-cluster-addons`** and Kargo
 > rolls it out.
 > If a change is about **one** cluster, it goes in **`fleet-cluster-inventory`** and applies
-> to that cluster on merge.
+> to that cluster at its next promotion or a manual sync.
 
 ## The future: one repository
 
