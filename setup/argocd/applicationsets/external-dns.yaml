@@ -21,7 +21,7 @@ spec:
       matchLabels:
         addon.external-dns: "true"
   syncPolicy:
-    preserveResourcesOnDeletion: true
+    preserveResourcesOnDeletion: false
   ignoreApplicationDifferences:
   - jqPathExpressions:
     - .spec.sources[] | select(.chart == "external-dns").targetRevision
@@ -70,4 +70,5 @@ spec:
         namespace: external-dns
       syncPolicy:
         syncOptions:
+        - Delete=confirm
         - CreateNamespace=true

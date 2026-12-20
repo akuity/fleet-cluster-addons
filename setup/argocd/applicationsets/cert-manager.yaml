@@ -15,7 +15,7 @@ spec:
       files:
       - path: clusters/*/params.yaml
   syncPolicy:
-    preserveResourcesOnDeletion: true
+    preserveResourcesOnDeletion: false
   ignoreApplicationDifferences:
   - jqPathExpressions:
     - .spec.sources[] | select(.chart == "cert-manager").targetRevision
@@ -64,5 +64,6 @@ spec:
         namespace: cert-manager
       syncPolicy:
         syncOptions:
+        - Delete=confirm
         - CreateNamespace=true
         - ServerSideApply=true

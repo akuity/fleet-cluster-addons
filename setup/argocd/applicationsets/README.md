@@ -79,6 +79,23 @@ promotion.
 
 ## Deletion
 
-`preserveResourcesOnDeletion: true`: removing a cluster from the inventory deletes its
-Applications but leaves the addons running on the cluster. Uninstalling an addon should be
-deliberate, not a side effect of editing the inventory.
+Every Application has the `Delete=confirm` sync option, and the ApplicationSets set
+`preserveResourcesOnDeletion: false`. When an Application is deleted, it waits, marked
+Deleting, until someone confirms. Then Argo CD uninstalls its addon from the cluster.
+
+That covers every way an Application can go away: removing a cluster from the inventory,
+narrowing a generator's glob or selector, or deleting the ApplicationSet. Before anything is
+uninstalled, you can see which Applications are about to go. If that wasn't the intent, revert
+the change instead of confirming.
+
+To confirm, use the CLI, for example for every cert-manager Application on GCP:
+
+```sh
+argocd app list -l addon=cert-manager,cloud=gcp -o name | xargs -n1 argocd app confirm-deletion
+```
+
+> [!NOTE]
+> Argo CD 3.4 added `Delete=confirm` as an Application-level option. Until v3.7.0, the UI's
+> **Confirm Deletion** button fails for an Application that its ApplicationSet no longer
+> generates ([argoproj/argo-cd#30202](https://github.com/argoproj/argo-cd/issues/30202)).
+> Confirm with the CLI instead. The UI fix is coming in v3.7.0.

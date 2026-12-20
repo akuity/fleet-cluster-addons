@@ -15,7 +15,7 @@ spec:
       files:
       - path: clusters/*/params.yaml
   syncPolicy:
-    preserveResourcesOnDeletion: true
+    preserveResourcesOnDeletion: false
   ignoreApplicationDifferences:
   - jqPathExpressions:
     - .spec.sources[] | select(.path == "addons/cluster-defaults").targetRevision
@@ -43,3 +43,6 @@ spec:
           include: '{common/*,{{ index (splitList "-" .path.basename) 1 }}/*}'
       destination:
         name: '{{ .path.basename }}'
+      syncPolicy:
+        syncOptions:
+        - Delete=confirm

@@ -1,9 +1,11 @@
 # Running on a real fleet
 
 Start with [Getting started](../README.md#getting-started), then switch from simulation to
-deploying with Argo CD. You also need an Argo CD, in the `argocd` namespace, that Kargo can
-reach and that has every fleet cluster registered under its folder name in the inventory
-(`prd-aws-na-us-virginia-003`).
+deploying with Argo CD. You also need an Argo CD 3.4 or later, in the `argocd` namespace, that
+Kargo can reach and that has every fleet cluster registered under its folder name in the
+inventory (`prd-aws-na-us-virginia-003`). Version 3.4 is the first to support `Delete=confirm`
+on an Application, which the ApplicationSets use (see
+[Deletion](../setup/argocd/applicationsets/README.md#deletion)).
 
 1. **[Fork both repositories](../README.md#forking)**, if you haven't already, and list your
    own clusters in the inventory.

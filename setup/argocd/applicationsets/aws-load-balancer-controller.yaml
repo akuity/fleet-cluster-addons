@@ -17,7 +17,7 @@ spec:
       files:
       - path: clusters/*-aws-*/params.yaml
   syncPolicy:
-    preserveResourcesOnDeletion: true
+    preserveResourcesOnDeletion: false
   ignoreApplicationDifferences:
   - jqPathExpressions:
     - .spec.sources[] | select(.chart == "aws-load-balancer-controller").targetRevision
@@ -64,6 +64,7 @@ spec:
         namespace: kube-system
       syncPolicy:
         syncOptions:
+        - Delete=confirm
         # The chart's Certificate and Issuer need cert-manager's CRDs, which another addon
         # installs. On a new cluster this Application may sync first: skip the dry run for
         # kinds that don't exist yet, and retry until cert-manager is up.
