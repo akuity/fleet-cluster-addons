@@ -94,8 +94,7 @@ stay the same as new commits arrive. List them with:
 kargo get freight --project=cluster-addons --warehouse=cluster-defaults
 ```
 
-Or choose `cluster-defaults` in the Kargo UI's Freight timeline, at the top of the project page.
-`terrific-whale` is that first commit, from before the addon was plain YAML:
+Or choose `cluster-defaults` in the Kargo UI's Freight timeline, at the top of the project page:
 
 ![The Freight timeline for cluster-defaults, from cluster-defaults-v5 to cluster-defaults-v2](images/cluster-defaults-freight.png)
 
